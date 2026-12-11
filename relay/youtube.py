@@ -106,9 +106,12 @@ class YouTubeCaptionPusher:
         # sequence numbers YouTube never actually saw.
         next_seq = self._seq + 1
         now = datetime.now(timezone.utc)
+        # YouTube rejects (400) a body that doesn't open with a UTC timestamp
+        # line, YYYY-MM-DDTHH:MM:SS.mmm, the caption text on the line after.
+        stamp = now.strftime("%Y-%m-%dT%H:%M:%S.") + f"{now.microsecond // 1000:03d}"
         request = urllib.request.Request(
             self._build_url(next_seq),
-            data=(text + "\n").encode("utf-8"),
+            data=f"{stamp}\n{text}\n".encode("utf-8"),
             method="POST",
             headers={
                 "Content-Type": "text/plain; charset=utf-8",
@@ -123,6 +126,10 @@ class YouTubeCaptionPusher:
             self._seq = next_seq
             self.error = None
             self.pushed += 1
+        except urllib.error.HTTPError as exc:
+            # YouTube's body says why (bad format vs. stream not live).
+            body = exc.read()[:200].decode("utf-8", "replace").strip()
+            self.error = f"HTTP {exc.code}: {body or exc.reason}"
         except (urllib.error.URLError, OSError, ValueError) as exc:
             self.error = f"{exc.__class__.__name__}: {exc}"
 
