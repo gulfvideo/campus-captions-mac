@@ -369,6 +369,11 @@
           <option value="default">Default</option>
           <option value="atkinson">Atkinson Hyperlegible (dyslexia-friendly)</option>
         </select>
+        <label for="reveal">Captions arrive</label>
+        <select id="reveal" title="Word by word shows speech as it is said; a sentence at a time waits until it is final, so the rows never rewrite under a reader">
+          <option value="word">Word by word</option>
+          <option value="line">A sentence at a time</option>
+        </select>
       </div>
     </div>
   </div>
@@ -414,6 +419,7 @@
   };
   var ALIGN_DEFAULT = 'left';
   var FONT_DEFAULT = 'default';
+  var REVEAL_DEFAULT = 'word';
   var STORE_KEY = 'cc.tune.state';
   var PRESET_KEY = 'cc.tune.presets';
 
@@ -485,6 +491,7 @@
     out.key = '';                  // '' = no output key (only valid while none exist)
     out.align = ALIGN_DEFAULT;
     out.font = FONT_DEFAULT;
+    out.reveal = REVEAL_DEFAULT;
     return out;
   }
 
@@ -519,6 +526,9 @@
     }
     if (state.font !== FONT_DEFAULT) {
       parts.push('font=' + state.font);
+    }
+    if (state.reveal !== REVEAL_DEFAULT) {
+      parts.push('reveal=' + state.reveal);
     }
     if (state.lang) {
       parts.push('lang=' + encodeURIComponent(state.lang));
@@ -648,6 +658,7 @@
     $('okey').value = state.key || '';
     $('align').value = state.align;
     $('font').value = state.font;
+    $('reveal').value = state.reveal;
   }
 
   // Output keys are created and revoked on the Settings page. This offers
@@ -727,6 +738,9 @@
     });
     $('font').addEventListener('change', function () {
       state.font = this.value; save(); scheduleRebuild();
+    });
+    $('reveal').addEventListener('change', function () {
+      state.reveal = this.value; save(); scheduleRebuild();
     });
 
     $('ruler').addEventListener('click', function () {
