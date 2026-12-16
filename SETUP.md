@@ -58,7 +58,7 @@ Everything it sets can be changed afterwards on the **Settings** page, and
 When the wizard finishes, Campus Captions shows you round. It dims the page,
 draws a ring around one control at a time and says what that control is for —
 the listening switch, the level meter, the two addresses to hand out, the
-sliders in the tuner, the settings worth knowing about. Twenty-three steps
+sliders in the tuner, the settings worth knowing about. Twenty-two steps
 across three pages, a couple of minutes, and **Skip** at any point.
 
 Nothing in the tour changes a setting: it opens panels and switches tabs to
@@ -662,7 +662,6 @@ What it checks, and what the words mean:
 | **This computer** busy | Close what you can. If it stays over 90% CPU, or under 300 MB free, captions belong on another computer or an appliance - the verdict says so. |
 | **Network to …** slow or unreachable | Check the internet connection, firewall or proxy. Wired beats wifi. |
 | **Wall / overlay**, **Phone view** not connected | Open the wall URL where the room will see it; scan the QR code with one phone. |
-| **ProPresenter captions** disconnected | Check Network is enabled in ProPresenter and the port under Settings; the Web Fill prop keeps working meanwhile. |
 
 The first time a computer passes, add a row to `docs/HOST-COMPATIBILITY.md`
 with the verdict and the CPU/memory line - that table is how the next church
@@ -705,8 +704,9 @@ Because the page is transparent, the prop can sit enabled for the whole event.
 
 **The easy way: the tuner.** Open `http://<relay-ip>:8000/tune` (there is a link
 on the status page). Sliders for text size, position, bar width, opacity and
-colours, with a live preview of the wall over a choice of backgrounds, and the
-finished URL in a box to copy straight into the ProPresenter Prop.
+colours, with a live preview of the wall over a choice of backgrounds. Every
+change is saved on the relay as you make it, and a wall that is already on
+screen changes with it.
 
 Because every size is a percentage of the output, the preview is accurate at any
 window size — pick your wall's shape from the **Output shape** menu and what you
@@ -715,11 +715,12 @@ see is what the LED gets. It warns you when a line is too long to fit, and the
 you can check the worst case.
 
 The tuner also saves named presets — `Chapel`, `Auditorium` — in that browser,
-so you can flip between venues. The URL itself is the portable version: that is
-what you paste into ProPresenter, and the Prop is what stores it for good.
+so you can flip between venues. Loading one changes the wall straight away.
 
-The tuner only builds a URL. It never touches the live wall, so it is safe to
-use during an event.
+The wall address itself stays short — `http://<relay-ip>:8000/wall`, plus an
+output key if you use them — and never needs pasting again when the look
+changes. The look is kept in `event.toml` under `[wall]`. Because a change
+reaches the live wall at once, tune before the event rather than during it.
 
 **The manual way.** Use `?text=` to put sample text on the wall so you can size
 and position it against the physical LED:
@@ -739,8 +740,10 @@ connection at all, so you can do this with nothing else started.
 
 ### Query parameters
 
-All tunable from the URL — no rebuild, no redeploy. The bare URL with no
-parameters works.
+The tuner saves these for you. Each can also be put in one wall's own address,
+where it wins over the saved look for that screen only — which is how an
+address set up before the look was saved keeps looking the way it did. The
+bare URL with no parameters works.
 
 | Param | Default | Effect |
 |---|---|---|
@@ -797,59 +800,6 @@ third.
 
 ---
 
-## 7a. Captions inside ProPresenter directly (no web fill)
-
-Section 7 puts captions on the output by rendering a web page inside a Prop.
-This section sends the caption *text* into ProPresenter over its network API
-instead, so ProPresenter draws it with its own theme, on the screens you
-choose, like any other Message or Stage Message. Keep the section-7 Prop as
-well: it is the fallback when this path is off or ProPresenter is not
-answering, and the Settings page says so.
-
-**One-time, in ProPresenter:** Settings → Network → tick **Enable Network**
-and note the port. Then pick a surface:
-
-- **Stage message** (simplest): make a stage layout with a Stage Message
-  element where the caption should sit, and assign that layout to the screen
-  that should show captions.
-- **Message** (most control over the look): create a Message named
-  `Live Captions` with one text token named `Caption`. Give it the theme you
-  want - position, font, size, bar colour - and choose its screens (audience,
-  livestream output). Nothing is triggered by us except this one Message.
-
-**Then, on the Settings page → Outputs → ProPresenter captions:** address (`127.0.0.1`
-if the relay runs on the same machine, otherwise that machine's IP), the
-port, the surface, and for Message the two names. **Save**, then **Test
-connection** - the badge should read **Connected** and the line under it
-should name ProPresenter and its API version. Turn **Send captions to ProPresenter** on to start sending.
-
-What to expect:
-
-- **Line by line** (the default) sends finished sentences only. **Word by
-  word** also sends the in-progress text; only the newest is ever sent, but
-  try it before a service - some layouts flicker. It is the same choice, and
-  the same word, as the wall's `?reveal=`.
-- **At most two lines.** ProPresenter reflows and shrinks whatever it is
-  handed, so the wrapping happens on our side against **characters per line**
-  (42 by default). Set it to what one line of your text box actually holds:
-  too high and ProPresenter shrinks the type, too low and you waste the box.
-  A sentence longer than two lines is sent as two lines and then paged, each
-  page held long enough to read - nothing is dropped.
-- **Clear captions**, pausing or ending the event, and **Disable** all clear
-  the surface, so nothing stale sits on a screen.
-- The line under the badge shows how much time the ProPresenter hop adds
-  ("adds 14 ms (p95 38 ms)"). The target is under 500 ms at p95.
-- If ProPresenter quits or its network is switched off, the badge goes
-  **Disconnected — fallback** within about ten seconds; phones, translation,
-  the transcript and the section-7 Prop carry on. It reconnects by itself.
-- Nothing else in ProPresenter is touched: no slides, playlists, props,
-  macros or media. If it ever appears to, stop and report it.
-
-The spike that decides Stage Message versus Message on a real ProPresenter is
-written up as a test plan in `docs/PROPRESENTER_SPIKE.md`.
-
----
-
 ## 7b. OBS and vMix (browser source)
 
 The same wall URL works as a transparent overlay in OBS and vMix.
@@ -865,8 +815,8 @@ source above the camera layer.
 1080. Use it as an overlay channel or place it in a layer above the camera.
 
 **Output keys.** Settings page → **Outputs → Wall output keys**: create one key per
-output (`obs`, `lobby`, `propresenter`). Each gets its own URL, which the
-tuner also offers. Once any key exists, a wall URL without one is refused, so
+output (`obs`, `lobby`, `projector`). Each gets its own URL, which the
+tuner also shows. Once any key exists, a wall URL without one is refused, so
 an old scene left in OBS or a forgotten prop can be switched off by
 **Revoke**, without editing every URL. With no keys, the plain wall URL works
 for everyone, as before. Phones are never affected.
@@ -883,8 +833,8 @@ renders the same wall page off-screen and sends it as an NDI source named
    It is not part of Campus Captions. NDI Tools alone does not install it.
 2. **Settings → Outputs → NDI® output**, and turn **Send the wall as an NDI source** on. Without the
    runtime this shows the download link and starts nothing.
-3. Choose the background (transparent or green), resolution, frame rate and (optionally) paste a wall URL
-   from the tuner for the look, then press **Update output**.
+3. Choose the background (transparent or green), resolution and frame rate, then press
+   **Update output**. The look is the one set in the tuner, as for every wall.
 
 - **Alpha** sends a transparent background (straight alpha) for a switcher
   that keys on the alpha channel. **Green** sends solid `#00FF00` for a chroma

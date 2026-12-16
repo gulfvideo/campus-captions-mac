@@ -631,9 +631,8 @@
         <span class="effect" id="slides-effect" role="status"></span>
       </div>
       <div class="disclosure-sub help" id="slides-help">
-        This reads slides <i>from</i> ProPresenter for attendees&rsquo; phones. Sending captions
-        <i>to</i> ProPresenter is the separate <a href="#outputs">Outputs &rarr; ProPresenter
-        captions</a> panel, with its own address.
+        This reads slides <i>from</i> ProPresenter for attendees&rsquo; phones. Captions get
+        into ProPresenter the other way round: as a web fill showing the wall address.
         In ProPresenter, enable Network under Settings and note the port. Enable audience
         output and that screen&rsquo;s Slide layer, then trigger a slide in Show view.
         Sharing starts during a live event. Attendees choose Aa &rarr; Slides + Captions on
@@ -647,9 +646,10 @@
 <!-- ============================ OUTPUTS ============================ -->
 <div class="tabpanel" id="tabpanel-outputs" role="tabpanel"
      aria-labelledby="tab-outputs" hidden>
-<p class="tab-intro">Where captions go besides phones. Each output has its own switch and is
-  off until you turn it on. The look of the wall is set in the
-  <a href="/tune">wall tuner</a>.</p>
+<p class="tab-intro">Where captions go besides phones. The wall is a web page that
+  ProPresenter, OBS or a projector&rsquo;s browser opens; its look is set in the
+  <a href="/tune">wall tuner</a> and every wall follows it. NDI and YouTube each have a
+  switch and are off until you turn them on.</p>
 
 <section class="panel" id="panel-keys">
   <div class="panel-head"><h2>Wall output keys</h2>
@@ -664,102 +664,15 @@
         <div class="field">
           <label for="key-name">Name for a new key</label>
           <input id="key-name" type="text" autocomplete="off" spellcheck="false" maxlength="32"
-                 placeholder="e.g. obs or propresenter">
+                 placeholder="e.g. obs or projector">
         </div>
         <div class="field end"><button id="btn-key-create" type="button">Create key</button></div>
       </div>
       <div class="disclosure-sub help">
         While any key exists, a wall address without a valid <code>?key=</code> is refused, so
         revoking a key blanks that output without editing every scene and prop. With no keys,
-        the plain wall address works for everyone. The tuner builds addresses with the key
+        the plain wall address works for everyone. The tuner shows the address with the key
         included. Phones are never affected.
-      </div>
-    </div>
-</section>
-
-<section class="panel" id="panel-pp">
-  <div class="panel-head"><h2>ProPresenter captions</h2>
-    <span class="badge" id="pp-badge">&mdash;</span>
-  </div>
-  <div class="panel-body" id="pp-body">
-      <label class="check"><input id="pp-enabled" type="checkbox">Send captions to ProPresenter</label>
-      <div class="disclosure-sub" id="pp-sub" role="status">&mdash;</div>
-      <div class="fieldgrid">
-        <div class="field">
-          <label for="pp-host">ProPresenter address</label>
-          <input id="pp-host" type="text" autocomplete="off" spellcheck="false"
-                 placeholder="127.0.0.1">
-          <span class="hint">127.0.0.1 when ProPresenter runs on this Mac.</span>
-        </div>
-        <div class="field">
-          <label for="pp-port">Network port</label>
-          <input id="pp-port" type="text" inputmode="numeric" autocomplete="off"
-                 placeholder="1025">
-          <span class="hint">Shown in ProPresenter under Settings &rarr; Network. 1 to 65535.</span>
-        </div>
-        <div class="field">
-          <label for="pp-surface">Show captions in</label>
-          <select id="pp-surface">
-            <option value="stage_message">A stage message</option>
-            <option value="message">A message with a text token</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="pp-language">Caption language</label>
-          <select id="pp-language"><option value="">Room language</option></select>
-          <span class="hint">Other languages appear once they are ticked under Audience
-            &rarr; Translation.</span>
-        </div>
-        <div class="field" data-pp-message>
-          <label for="pp-message">Message name in ProPresenter</label>
-          <input id="pp-message" type="text" autocomplete="off" spellcheck="false"
-                 placeholder="Live Captions">
-        </div>
-        <div class="field" data-pp-message>
-          <label for="pp-token">Token name</label>
-          <input id="pp-token" type="text" autocomplete="off" spellcheck="false"
-                 placeholder="Caption">
-        </div>
-        <div class="field">
-          <label for="pp-reveal">Captions arrive</label>
-          <select id="pp-reveal">
-            <option value="line">A sentence at a time</option>
-            <option value="word">Word by word</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="pp-chars">Characters per line</label>
-          <div class="withunit">
-            <input id="pp-chars" type="text" inputmode="numeric" autocomplete="off"
-                   placeholder="42">
-            <span class="unit">characters</span>
-          </div>
-          <span class="hint">What one line of your ProPresenter text box holds. 12 to 120.
-            <b>Default 42.</b></span>
-        </div>
-      </div>
-      <div class="row actions">
-        <button id="btn-pp-save" type="button">Save</button>
-        <button id="btn-pp-discard" type="button" disabled>Discard changes</button>
-        <button id="btn-pp-probe" type="button">Test connection</button>
-        <button id="btn-pp-clear" type="button">Clear the caption in ProPresenter</button>
-        <span class="effect" id="pp-effect" role="status"></span>
-      </div>
-      <div class="disclosure-sub help" id="pp-hint">
-        This sends captions <i>to</i> ProPresenter. Showing its slides on attendees&rsquo; phones is
-        the separate <a href="#audience">Audience &rarr; ProPresenter slides on phones</a>
-        panel, with its own address.
-        In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note the port.
-        <b>A stage message</b> needs a stage layout with a Stage Message element on the screen
-        that should show captions. <b>A message</b> needs a Message with the name above and one
-        text token with the token name above &mdash; you design its look in ProPresenter;
-        nothing else in the library is touched. Keep the Web Fill prop (a wall address) as the
-        fallback.
-        <b>A sentence at a time</b> changes the text once per finished sentence; <b>word by
-        word</b> also sends the in-progress text, which is current but redraws the box under
-        the reader. Captions are wrapped to at most two lines, because ProPresenter reflows and
-        shrinks whatever it is handed; anything longer is shown as two lines and then paged.
-        See SETUP.md 7a.
       </div>
     </div>
 </section>
@@ -803,15 +716,6 @@
             <span class="unit">pixels</span>
           </div>
         </div>
-        <div class="field wide">
-          <label for="ndi-url">Wall look</label>
-          <input id="ndi-url" type="text" autocomplete="off" spellcheck="false" maxlength="2000"
-                 placeholder="Leave blank for the default look"
-                 aria-describedby="ndi-url-hint">
-          <span class="hint" id="ndi-url-hint">Paste a wall address copied from the
-            <a href="/tune">wall tuner</a>. Only its look settings are used &mdash; the feed
-            always comes from this Mac.</span>
-        </div>
       </div>
       <div class="row actions">
         <button id="btn-ndi-update" type="button">Update output</button>
@@ -825,7 +729,8 @@
         NDI&reg; is a registered trademark of Vizrt NDI AB.
       </div>
       <div class="disclosure-sub help" id="ndi-help">
-        The source is called <b>Campus Captions</b>, for a switcher to key over video. It uses
+        The source is called <b>Campus Captions</b>, for a switcher to key over video. It has
+        the look set in the <a href="/tune">wall tuner</a>, like every wall. It uses
         no processing power while off. Nothing above changes a running feed until you press
         <b>Update output</b>. The feed then holds its last picture for a moment and cuts to
         the new one; the NDI source itself never drops.
@@ -1562,8 +1467,6 @@
       : 'Translating on this Mac into: ' + targets.map(langName).join(', ') +
         (translation.error ? ' — last error: ' + translation.error : '') + '.';
     if (!isDirty('translation')) renderLangGrid(targets);
-    ppTargets = targets;
-    renderPpLanguages();
   }
 
   var youtubeConfigured = false;
@@ -1815,7 +1718,7 @@
   // The fields are a draft: they follow the relay only until someone edits
   // one, and reach a running feed only through Update output. The switch is
   // separate and acts at once, like every other output's.
-  var ndiInputs = ['ndi-key', 'ndi-fps', 'ndi-size', 'ndi-width', 'ndi-height', 'ndi-url'];
+  var ndiInputs = ['ndi-key', 'ndi-fps', 'ndi-size', 'ndi-width', 'ndi-height'];
   var ndiLast = null;
   function ndiCustom() {
     var custom = $('ndi-size').value === 'custom';
@@ -1845,7 +1748,6 @@
       $('ndi-size').value = $('ndi-size').querySelector('option[value="' + size + '"]') ? size : 'custom';
       $('ndi-width').value = n.width;
       $('ndi-height').value = n.height;
-      $('ndi-url').value = n.url;
       ndiCustom();
     }
   }
@@ -1857,144 +1759,13 @@
       fail('ndi', 'enter the custom width and height as whole numbers.'); return;
     }
     postJSON('/api/ndi', {
-      key: $('ndi-key').value, fps: $('ndi-fps').value, url: $('ndi-url').value.trim(),
+      key: $('ndi-key').value, fps: $('ndi-fps').value, url: '',
       width: Number(size[0]), height: Number(size[1])
     }).then(function (out) {
       settle('ndi', out.running ? 'The running feed was updated.' : 'Saved for when NDI output is turned on.');
       renderNdi(out);
       toast(out.running ? 'NDI output updated' : 'NDI settings saved');
     })['catch'](function (e) { fail('ndi', e.message); });
-  }
-
-  // ---- ProPresenter captions ---------------------------------------------
-
-  var ppInputs = ['pp-host', 'pp-port', 'pp-surface', 'pp-message', 'pp-token',
-                  'pp-language', 'pp-reveal', 'pp-chars'];
-  var PP_STATES = {
-    off:          ['Off',                       ''],
-    connecting:   ['Connecting…',               ''],
-    connected:    ['Connected',                 'live'],
-    degraded:     ['Degraded',                  ''],
-    disconnected: ['Disconnected — fallback',   ''],
-    unsupported:  ['Unsupported version',       '']
-  };
-
-  // The caption streams that exist: the room's language, and whatever is
-  // ticked under Translation. A saved code that is no longer offered keeps
-  // its own option, so opening this page never silently changes it.
-  var ppTargets = [], ppSaved = '', ppLangSignature = null;
-  function renderPpLanguages() {
-    var select = $('pp-language');
-    var codes = ppTargets.slice();
-    if (ppSaved && codes.indexOf(ppSaved) < 0) codes.push(ppSaved);
-    var signature = codes.join('|');
-    if (signature === ppLangSignature) return;
-    ppLangSignature = signature;
-    var current = select.value;
-    select.textContent = '';
-    select.add(new Option('Room language', ''));
-    codes.forEach(function (code) { select.add(new Option(langName(code), code)); });
-    select.value = current;
-    if (select.value !== current) select.value = ppSaved;
-  }
-
-  function ppMessageFields() {
-    var on = $('pp-surface').value === 'message';
-    Array.prototype.forEach.call(document.querySelectorAll('[data-pp-message]'),
-      function (el) { el.hidden = !on; });
-  }
-
-  function renderProPresenter(pp) {
-    pp = pp || {};
-    var badge = $('pp-badge');
-    var st = PP_STATES[pp.state] || [pp.state || '—', ''];
-    badge.textContent = !pp.configured ? 'Not set up' : st[0];
-    badge.className = 'badge' + (st[1] ? ' live' : '');
-
-    var sub;
-    if (!pp.configured) {
-      sub = 'Enter the address and port from ProPresenter’s Network settings and Save; then this switch can be turned on.';
-    } else if (pp.state === 'off') {
-      sub = 'Ready, not sending.';
-    } else {
-      var bits = [];
-      if (pp.version && pp.version.name) {
-        bits.push(pp.version.name + (pp.version.platform ? ' on ' + pp.version.platform : '') +
-                  (pp.version.api_version ? ' · API ' + pp.version.api_version : ''));
-      }
-      bits.push(pp.surface === 'message'
-        ? 'Message "' + (pp.message || '?') + '" · token "' + (pp.token || '?') + '"'
-        : 'Stage message');
-      bits.push(pp.pushed + ' sent' + (pp.failures ? ', ' + pp.failures + ' failed' : ''));
-      if (pp.latency) bits.push('adds ' + pp.latency.median_ms + ' ms (p95 ' + pp.latency.p95_ms + ' ms)');
-      sub = bits.join('  ·  ');
-      if (pp.error) sub += '  —  ' + pp.error;
-      if (pp.state === 'disconnected' || pp.state === 'unsupported') {
-        sub += '  —  the Web Fill prop keeps working meanwhile.';
-      }
-    }
-    $('pp-sub').textContent = sub;
-
-    showSwitch('pp-enabled', pp.enabled, pp.enabled || pp.configured);
-    $('btn-pp-probe').disabled = !pp.configured;
-    $('btn-pp-clear').disabled = !pp.enabled || pp.state === 'disconnected' || pp.state === 'off';
-
-    if (!isDirty('pp') && !focusedIn(ppInputs)) {
-      ppSaved = pp.language || '';
-      renderPpLanguages();
-      $('pp-host').value = pp.host || '';
-      $('pp-port').value = pp.port || '';
-      $('pp-surface').value = pp.surface || 'stage_message';
-      $('pp-message').value = pp.message || '';
-      $('pp-token').value = pp.token || '';
-      $('pp-language').value = pp.language || '';
-      $('pp-reveal').value = pp.reveal || 'line';
-      $('pp-chars').value = pp.chars_per_line || '';
-      ppMessageFields();
-    }
-  }
-
-  function ppRequest(body, label) {
-    return postJSON('/api/propresenter', body).then(function (out) {
-      renderProPresenter(out);
-      if (label) toast(label);
-      return out;
-    });
-  }
-  function ppAction(body, label) {
-    ppRequest(body, label)['catch'](function (e) { toast('ProPresenter — ' + e.message); });
-  }
-
-  function savePP() {
-    var body = {
-      host: $('pp-host').value.trim(),
-      surface: $('pp-surface').value,
-      message: $('pp-message').value.trim(),
-      token: $('pp-token').value.trim(),
-      language: $('pp-language').value,
-      reveal: $('pp-reveal').value
-    };
-    if (!body.host) { fail('pp', 'enter the ProPresenter address.'); return; }
-    var port = $('pp-port').value.trim();
-    if (port) {
-      if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
-        fail('pp', 'the network port must be a number from 1 to 65535.'); return;
-      }
-      body.port = Number(port);
-    }
-    var chars = $('pp-chars').value.trim();
-    if (chars) {
-      if (!/^\d+$/.test(chars) || Number(chars) < 12 || Number(chars) > 120) {
-        fail('pp', 'characters per line must be a number from 12 to 120.'); return;
-      }
-      body.chars_per_line = Number(chars);
-    }
-    // Settled before the answer is drawn, so the answer refills the fields.
-    var was = drafts.pp.dirty;
-    drafts.pp.dirty = false;
-    ppRequest(body, 'ProPresenter settings saved').then(function () {
-      settle('pp', 'Saved and applied.');
-    })['catch'](function (e) { drafts.pp.dirty = was; fail('pp', e.message); });
   }
 
   // ---- wall output keys -------------------------------------------------
@@ -2065,7 +1836,6 @@
     renderYoutube(s.youtube);
     renderTunnel(s.public_hostname, s.tunnel);
     renderKeywords(s.source || {});
-    renderProPresenter(s.propresenter);
     renderSlides(s.slide_settings);
     renderNdi(s.ndi);
     renderOverlayKeys(s.overlay_keys);
@@ -2326,10 +2096,6 @@
       inputs: slideInputs, save: saveSlides,
       effect: 'Applies as soon as you save, and is remembered.'
     });
-    draft('pp', {
-      inputs: ppInputs, save: savePP,
-      effect: 'Applies as soon as you save, and is remembered.'
-    });
     draft('ndi', {
       button: 'btn-ndi-update', inputs: ndiInputs, save: updateNdi,
       effect: 'A running feed changes only when you press Update output.'
@@ -2361,10 +2127,6 @@
         toast(on ? 'Slides on phones — on' : 'Slides on phones — off');
       })['catch'](function (e) { toast('Slides on phones — ' + e.message); });
     });
-    wireSwitch('pp-enabled', function (on) {
-      return ppRequest({ enabled: on }, on ? 'ProPresenter captions — on' : 'ProPresenter captions — off')
-        ['catch'](function (e) { toast('ProPresenter — ' + e.message); });
-    });
     wireSwitch('ndi-enabled', function (on) {
       return postJSON('/api/ndi', { enabled: on }).then(function (out) {
         renderNdi(out);
@@ -2394,7 +2156,6 @@
     };
 
     $('ndi-size').addEventListener('change', ndiCustom);
-    $('pp-surface').addEventListener('change', ppMessageFields);
     // "This Mac" means the loopback address, so say so in the box instead
     // of letting a leftover LAN address fail on Save.
     $('slides-where').addEventListener('change', function () {
@@ -2406,8 +2167,6 @@
     wireShow('btn-youtube-show', 'youtube-url');
     wireShow('btn-tunnel-show', 'tunnel-token');
 
-    $('btn-pp-probe').onclick = function () { ppAction({ probe: true }, 'ProPresenter — connection checked'); };
-    $('btn-pp-clear').onclick = function () { ppAction({ clear: true }, 'ProPresenter — caption cleared'); };
     $('btn-key-create').onclick = function () {
       var name = $('key-name').value.trim();
       if (!name) { toast('Name the output first, for example obs'); $('key-name').focus(); return; }

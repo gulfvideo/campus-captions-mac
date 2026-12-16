@@ -52,27 +52,17 @@ logo_alt = ""             # screen-reader name for the logo (config/logo.*), e.g
 # because the field was saved again with the same text.
 disclaimer = ""           # e.g. "Captions are auto-generated and may not be 100% accurate."
 
-# Direct caption output into ProPresenter over its network API (Settings ->
-# Network -> Enable Network; note the port). Read by the relay - see
-# relay/propresenter.py and SETUP.md 7a. Everything here can also be set from
-# the Settings page (Outputs -> ProPresenter captions), which writes it back here.
-[propresenter]
-host = "127.0.0.1"          # the machine running ProPresenter; this one, usually
-port = 1025                 # whatever ProPresenter's Network settings show
-surface = "stage_message"   # stage_message | message  (see SETUP.md 7a)
-message = "Live Captions"   # for surface = "message": the Message's name...
-token = "Caption"           #   ...and the name of its one text token
-language = ""               # which caption stream to send; "" = the room's language
-reveal = "line"             # line = finished sentences only | word = stream as spoken
-lines = 2                   # never more than two; longer speech is paged
-chars_per_line = 42         # what one line of your ProPresenter text box holds
-start_enabled = false       # true = start sending as soon as the relay starts
+# The look of the wall: size, colours, position. Set on the tune page, which
+# writes it here and restyles every wall on screen. The same settings a wall
+# address can carry, as one string, e.g. "size=7&color=ffd700".
+[wall]
+look = ""                   # "" = the built-in look
 
 # Wall output keys (OBS, vMix, ProPresenter Web Fill). Managed from the
 # Settings page (Outputs -> Wall output keys). While any key exists, a wall without a valid ?key= is
 # refused, so revoking a key switches that output off. Empty = no key needed.
 [overlay]
-keys = []                   # e.g. ["obs:abc123", "propresenter:def456"]
+keys = []                   # e.g. ["obs:abc123", "projector:def456"]
 
 # --- stage 3, not read by the relay ---------------------------------------
 
@@ -144,7 +134,6 @@ key = "alpha"               # "alpha" or "green"
 width = 1920
 height = 1080
 fps = "29.97"               # "29.97", "30", "59.94" or "60"
-url = ""                    # a wall URL from the tuner; only its look settings are used
 
 # Optional read-only static cue thumbnails for phones. Normally set on the
 # Settings page (Audience -> ProPresenter slides on phones), which applies it

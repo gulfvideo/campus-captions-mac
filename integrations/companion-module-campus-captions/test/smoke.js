@@ -50,14 +50,9 @@ assert.deepEqual(await run('clear_captions'), [])
 assert.deepEqual(await run('refresh_audio_devices'), [])
 assert.deepEqual(await run('set_audio_gain', { mode: 'up', db: 30 }), [], 'gain is clamped, not rejected')
 assert.deepEqual(await run('set_profanity_toggle'), [])
-assert.deepEqual(await run('propresenter_clear'), [])
 
 // Unconfigured outputs refuse to switch on, and say why.
 assert.match((await run('youtube_captions', { mode: 'on' }))[0], /ingestion URL/)
-assert.deepEqual(await run('propresenter', { mode: 'on' }), [])
-self.state = await snapshot()
-assert.equal(self.state.propresenter.enabled, true)
-assert.deepEqual(await run('propresenter', { mode: 'toggle' }), [])
 assert.match((await run('tunnel', { mode: 'on' }))[0], /tunnel token/)
 assert.deepEqual(await run('youtube_captions', { mode: 'off' }), [])
 

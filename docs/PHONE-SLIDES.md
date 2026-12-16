@@ -22,8 +22,7 @@ operators should continue describing essential visual content in speech.
 The panel shows whether sharing is off, waiting for a live event, connecting,
 sharing a slide, or unavailable. A connection failure retries automatically.
 All settings persist across app launches, including in the standalone app's
-Application Support configuration. This feature has its own connection settings
-and never enables outgoing ProPresenter captions.
+Application Support configuration. It only reads from ProPresenter; nothing is ever sent to it.
 
 Hostnames, URLs, public addresses, link-local addresses, proxies and redirects
 are rejected. Private RFC1918 addresses require the local network checkbox.

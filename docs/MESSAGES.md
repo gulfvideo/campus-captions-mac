@@ -40,7 +40,7 @@ English translated on the fly. It changes nothing else.
 HTTP: `GET /wall`, `GET /phone`, `GET /status`, `GET /qr`, `GET /api/status`,
 `GET /api/site`, `GET /api/qr.svg`, `GET /api/transcript.{srt,vtt,txt,json,csv}`,
 `POST /api/control`, `POST /api/youtube-captions`, `POST /api/translation`,
-`POST /api/tunnel`, `POST /api/propresenter`, `POST /api/overlay-keys`.
+`POST /api/tunnel`, `POST /api/wall-look`, `POST /api/overlay-keys`.
 
 ---
 
@@ -586,46 +586,28 @@ keep it from failing open: the tunnel is never auto-started at boot while
 `public_hostname` is empty, and `POST /api/tunnel` refuses to clear the
 hostname while the tunnel is enabled.
 
-## Direct ProPresenter output
+## The wall look
 
 ```
-POST /api/propresenter    {"host": "127.0.0.1", "port": 1025, "surface": "stage_message"}
-POST /api/propresenter    {"surface": "message", "message": "Live Captions", "token": "Caption"}
-POST /api/propresenter    {"language": "es", "reveal": "word"}
-POST /api/propresenter    {"lines": 2, "chars_per_line": 42}
-POST /api/propresenter    {"enabled": true}       start delivering (probes first)
-POST /api/propresenter    {"enabled": false}      stop, clearing the surface
-POST /api/propresenter    {"probe": true}         re-check the connection now
-POST /api/propresenter    {"clear": true}         take the caption off the surface
-  ->  200 {"ok": true, "configured": true, "enabled": true, "state": "connected",
-           "host": "127.0.0.1", "port": 1025, "surface": "stage_message",
-           "message": "Live Captions", "token": "Caption", "message_id": null,
-           "language": "", "reveal": "line", "lines": 2, "chars_per_line": 42,
-           "interims": false,
-           "version": {"name": "ProPresenter", "platform": "mac", "api_version": "v1"},
-           "pushed": 118, "cleared": 3, "failures": 0, "error": null,
-           "latency": {"samples": 118, "median_ms": 14, "p95_ms": 38, "last_ms": 13}}
-  ->  400 on a bad field; 401 without the operator token
+POST /api/wall-look    {"look": "size=7&color=ffd700"}
+  ->  200 {"ok": true, "look": "size=7&color=ffd700"}
+  ->  400 unless look is a string; 401 without the operator token
 ```
 
-Any subset of the settings may be sent together; they are saved into
-`[propresenter]` in event.toml. The same object appears as `propresenter` in
-every status snapshot. `reveal` is `line` (finished sentences only) or `word`
-(also stream the in-progress text); `interims` is the boolean this setting
-shipped under, still accepted on the way in and still reported on the way out,
-and it means exactly `reveal == "word"`. `lines` is capped at 2 and
-`chars_per_line` at 12-120: the caption is wrapped to at most that many lines
-of that width before it is sent, and a longer sentence is paged. `state` is one of `off`, `connecting`, `connected`,
-`degraded` (recent failures, still trying), `disconnected` (ProPresenter is
-not answering; probing every few seconds; the Web Fill fallback is what is on
-screen), `unsupported` (it answered with an API version this build does not
-know). `latency` is the ProPresenter round trip only - what this output adds
-on top of the caption pipeline. The relay talks to ProPresenter's own network
-API (`GET /version` - at the root, unlike everything else;
-`PUT|DELETE /v1/stage/message`, `GET /v1/messages`,
-`POST /v1/message/{id}/trigger`, `GET /v1/message/{id}/clear`) and nothing
-else; see relay/propresenter.py. Pausing or ending the event (`POST
-/api/event`) clears the surface.
+The wall's size, colours and position, as the query string a wall address can
+carry. A whole wall address may be sent; only its look settings are kept
+(`size`, `bottom`, `width`, `maxchars`, `lines`, `opacity`, `pad`, `radius`,
+`idle`, `fade`, `color`, `bar`, `align`, `font`, `reveal`, `welcome`,
+`nostatus`). Saved into `[wall] look` in event.toml and reported as
+`wall_look` in every status snapshot. Viewers get it in `hello` (as `look`)
+and, when it changes, as
+
+```json
+{"type":"look","seq":46,"t":1756590106.0,"look":"size=7&color=ffd700"}
+```
+
+A wall applies it at once. A setting in a wall's own address wins over the
+saved look for that wall. Phones ignore the message.
 
 ## Wall output keys
 

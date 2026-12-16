@@ -264,9 +264,9 @@
     <a href="/status">&larr; Back to status</a>
   </nav>
 </header>
-<p class="lede">Drag until it looks right, then copy the address into ProPresenter, OBS or
-  whatever shows the wall. Nothing here changes a wall that is already running: the look
-  travels in the address, so a screen changes only when it is given the new one.</p>
+<p class="lede">Drag until it looks right. Every change is saved as you make it, and a wall
+  that is already on screen changes with it &mdash; there is nothing to copy again.</p>
+<div id="look-status" class="note" role="status" aria-live="polite">Loading the saved look&hellip;</div>
 
 <div class="card" id="url-card">
   <h2>Wall address <button type="button" class="help-toggle" id="url-help-toggle"
@@ -275,13 +275,23 @@
     <textarea id="url" readonly spellcheck="false" rows="1" aria-label="Wall address"></textarea>
     <button class="primary" id="copy">Copy address</button>
     <button id="open">Open in a tab</button>
-    <button id="reset">Reset to defaults</button>
   </div>
   <div id="copy-hint" role="status" aria-live="polite"></div>
-  <p class="note" id="url-help" hidden>Only settings you changed appear in the address —
-    everything else uses its default. Paste it into the Prop's web fill (or the OBS browser
-    source) and save that; the address is what stores your settings. The NDI output takes
-    the same address under Settings &rarr; Outputs.</p>
+  <div class="row" style="margin-top:12px">
+    <label for="lang">Language</label>
+    <select id="lang" title="Which caption stream this wall shows">
+      <option value="">Room language</option>
+    </select>
+    <label for="okey">Output key</label>
+    <select id="okey" title="Which output this address belongs to - keys are made and revoked under Settings, Outputs">
+      <option value="">None</option>
+    </select>
+  </div>
+  <p class="note" id="url-help" hidden>Paste this once into the Prop's web fill, the OBS
+    browser source or the projector's browser. The look is not in the address: it is saved
+    here and every wall follows it, the NDI output included. An older address that still
+    carries its own look settings keeps working, and keeps that look until it is replaced
+    with this one.</p>
 </div>
 
 <div class="layout">
@@ -308,14 +318,6 @@
       </div>
       <div id="stage" class="stage"><iframe id="frame" title="wall preview"></iframe></div>
       <div class="row" style="margin-top:12px">
-        <label for="lang">Language</label>
-        <select id="lang" title="Which caption stream this wall shows">
-          <option value="">Room language</option>
-        </select>
-        <label for="okey">Output key</label>
-        <select id="okey" title="Which output this address belongs to - keys are made and revoked under Settings, Outputs">
-          <option value="">None</option>
-        </select>
         <label for="sample">Sample text</label>
         <textarea id="sample" rows="3" spellcheck="false"
                   title="What the wall shows while you tune. Edit it to try your own wording."
@@ -343,8 +345,7 @@
       </div>
       <p class="note" id="presets-help" hidden>The built-in presets are accessible starting
         points — <b>Chapel standard</b> is the recommended default. Your own presets are saved
-        in this browser on this machine. The URL itself is the portable version — that is what
-        travels to ProPresenter.</p>
+        in this browser on this machine. Loading one changes the wall straight away.</p>
     </div>
 
     <div class="card" style="margin-top:18px">
@@ -386,6 +387,9 @@
                title="Hides the corner line entirely - reconnecting, paused, technical difficulty. A deaf viewer then cannot tell a broken feed from silence">
           <input type="checkbox" id="nostatus"> Hide the status line (reconnecting, paused)</label>
       </div>
+      <div class="row" style="margin-top:12px">
+        <button id="reset">Reset to defaults</button>
+      </div>
     </div>
   </div>
 </div>
@@ -397,7 +401,7 @@
   'use strict';
 
   // Defaults must match wall.html. Anything equal to these is left out of the
-  // URL, so the result stays short and readable.
+  // saved look.
   var SPEC = [
     { key: 'size',     label: 'Text size',           def: 6.5,  min: 4,  max: 20, step: 0.1,
       hint: 'percent of output height — the main one. 4 is the floor for a room; 7+ for deep rooms' },
@@ -510,8 +514,56 @@
     return out;
   }
 
+  // Every control calls save() when it changes. The look goes to the relay,
+  // which keeps it and restyles every wall on screen; the browser copy is
+  // what the page opens with before the relay has answered.
+  var pushedLook = null;          // null until the relay's saved look is known
+  var pushTimer = null;
+  function lookStatus(text, bad) {
+    var box = $('look-status');
+    box.textContent = text;
+    box.style.color = bad ? '#f08a8a' : '';
+  }
+  function pushLook() {
+    pushTimer = null;
+    var look = lookString();
+    fetch('/api/wall-look', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ look: look })
+    }).then(function (r) {
+      if (!r.ok) throw new Error(r.status === 401 || r.status === 403
+        ? 'open this page from the status page to sign in' : 'the relay said ' + r.status);
+      pushedLook = look;
+      lookStatus('Saved. Every wall on screen has this look.');
+    })['catch'](function (e) {
+      lookStatus('Not saved: ' + (e.message || 'the relay did not answer') + '.', true);
+    });
+  }
   function save() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+    if (pushedLook === null || lookString() === pushedLook) return;
+    lookStatus('Saving\u2026');
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(pushLook, 250);   // a dragged slider is one save, not sixty
+  }
+  // The saved look, a query string, into the controls' state.
+  function adoptLook(look) {
+    var q = new URLSearchParams(look), base = defaults();
+    SPEC.forEach(function (s) {
+      var v = parseFloat(q.get(s.key));
+      if (isFinite(v)) base[s.key] = Math.min(s.max, Math.max(s.min, v));
+    });
+    ['color', 'bar'].forEach(function (k) {
+      if (/^[0-9a-fA-F]{6}$/.test(q.get(k) || '')) base[k] = '#' + q.get(k).toLowerCase();
+    });
+    if (q.get('align') === 'center' || q.get('align') === 'right') base.align = q.get('align');
+    if (q.get('font') === 'atkinson') base.font = 'atkinson';
+    if (q.get('reveal') === 'line') base.reveal = 'line';
+    base.welcome = q.get('welcome') === '1';
+    base.nostatus = q.get('nostatus') === '1';
+    base.lang = state.lang; base.key = state.key;      // about this address, not the look
+    state = base;
   }
   function restore() {
     try {
@@ -525,7 +577,7 @@
 
   // ---- url -------------------------------------------------------------
 
-  function paramString(includeSample) {
+  function lookString() {
     var parts = [];
     SPEC.forEach(function (s) {
       if (Number(state[s.key]) !== s.def) parts.push(s.key + '=' + state[s.key]);
@@ -547,30 +599,29 @@
     }
     if (state.welcome) parts.push('welcome=1');
     if (state.nostatus) parts.push('nostatus=1');
-    if (state.lang) {
-      parts.push('lang=' + encodeURIComponent(state.lang));
-    }
-    // The key goes on the final URL only, never on the preview: the preview
-    // is same-origin and would only be refused if keys exist and this one
-    // were stale, which the list below already prevents.
-    if (state.key && !includeSample) {
-      parts.push('key=' + encodeURIComponent(state.key));
-    }
-    if (includeSample) {
-      parts.push('text=' + encodeURIComponent(sampleBox.value || ' '));
-    }
     return parts.join('&');
   }
 
-  function finalUrl() {
-    var q = paramString(false);
-    return relayBase + '/wall' + (q ? '?' + q : '');
+  // The preview carries the look in its address so it shows a change at
+  // once, before the relay has saved it. The address handed out does not.
+  function previewQuery(soak) {
+    var parts = lookString() ? [lookString()] : [];
+    if (state.lang) parts.push('lang=' + encodeURIComponent(state.lang));
+    parts.push(soak ? 'soak=1' : 'text=' + encodeURIComponent(sampleBox.value || ' '));
+    return parts.join('&');
   }
 
-  // What the operator last put on the clipboard. The whole point of this
-  // page is producing that URL and pasting it into a Prop, and it is easy to
-  // copy it, keep dragging sliders, and paste a URL that no longer matches
-  // what is on screen. null = nothing copied yet.
+  // Only what is about this one screen: its language and its output key.
+  function finalUrl() {
+    var parts = [];
+    if (state.lang) parts.push('lang=' + encodeURIComponent(state.lang));
+    if (state.key) parts.push('key=' + encodeURIComponent(state.key));
+    return relayBase + '/wall' + (parts.length ? '?' + parts.join('&') : '');
+  }
+
+  // What the operator last put on the clipboard. The address changes only
+  // with the language or the output key; if either changes after copying,
+  // say so. null = nothing copied yet.
   var copiedUrl = null;
 
   function markCopyState() {
@@ -584,8 +635,8 @@
     } else if (copiedUrl !== urlBox.value) {
       button.className = 'primary stale';
       hint.className = 'stale';
-      hint.textContent = 'You have changed settings since copying — copy again '
-        + 'and paste the new URL into the Prop.';
+      hint.textContent = 'The language or output key changed since copying — copy again '
+        + 'and paste the new address into the Prop.';
     } else {
       button.className = 'primary';
       hint.className = '';
@@ -596,12 +647,10 @@
   function rebuild() {
     urlBox.value = finalUrl();
     markCopyState();
-    var soak = $('soak') && $('soak').checked;
     // Soak mode drives the real interim/final/fade code with synthetic
     // speech, so the operator sees the live row move and the idle fade
     // happen before the event does.
-    var q = soak ? paramString(false) + '&soak=1' : paramString(true);
-    frame.src = '/wall?' + q.replace(/^&/, '');
+    frame.src = '/wall?' + previewQuery($('soak') && $('soak').checked);
     showContrast();
   }
 
@@ -827,8 +876,11 @@
     });
 
     $('reset').addEventListener('click', function () {
-      if (!confirm('Reset every slider, colour and option on this page to its default?')) return;
-      state = defaults(); syncControls(); save(); rebuild();
+      if (!confirm('Reset every slider, colour and option to its default? '
+                   + 'Every wall on screen changes with it.')) return;
+      var keep = { lang: state.lang, key: state.key };
+      state = defaults(); state.lang = keep.lang; state.key = keep.key;
+      syncControls(); save(); rebuild();
       toast('Back to defaults');
     });
 
@@ -848,6 +900,7 @@
       if (!values) return;
       var base = defaults(), k;
       for (k in base) if (values[k] !== undefined) base[k] = values[k];
+      base.lang = state.lang; base.key = state.key;     // a preset is a look, not an address
       state = base; syncControls(); save(); rebuild();
       toast('Loaded "' + name + '"');
     });
@@ -892,7 +945,25 @@
         urlBox.value = finalUrl();
       }
       if (s) loadOutputKeys(s.overlay_keys);
-    })['catch'](function () {});
+      if (!s || typeof s.wall_look !== 'string') throw new Error('no look');
+      if (s.wall_look) {
+        adoptLook(s.wall_look);
+        pushedLook = lookString();
+        syncControls(); rebuild();
+        lookStatus('This is the saved look. Changes are saved as you make them.');
+      } else if (lookString()) {
+        // Nothing saved yet, but this browser has a look from when it
+        // lived in the address: carry it over once rather than lose it.
+        pushedLook = '';
+        pushLook();
+        toast('Saved the look last tuned in this browser');
+      } else {
+        pushedLook = '';
+        lookStatus('The built-in look. Changes are saved as you make them.');
+      }
+    })['catch'](function () {
+      lookStatus('The relay did not answer, so changes here are not being saved. Reload the page.', true);
+    });
   }
 
   boot();

@@ -39,7 +39,7 @@ Two connections, both authenticated with the operator token as
 `Authorization: Bearer`:
 
 - **HTTP POST** to `/api/control`, `/api/event`, `/api/event/next`,
-  `/api/youtube-captions`, `/api/propresenter` and `/api/tunnel` for actions.
+  `/api/youtube-captions` and `/api/tunnel` for actions.
 - **A websocket** to `/ws/status` for state. The relay already pushes a full
   snapshot roughly every 0.4 s, so feedbacks and variables stay current
   without this module polling a machine that is also running speech

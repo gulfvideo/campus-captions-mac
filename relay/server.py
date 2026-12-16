@@ -62,7 +62,6 @@ from . import config as config_module
 from . import event as event_module
 from . import ndi as ndi_module
 from . import preflight as preflight_module
-from . import propresenter as propresenter_module
 from .slides import SlideClient, SlidePreview
 from . import speech as speech_module
 from . import transcript as transcript_module
@@ -302,12 +301,7 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
     hub.youtube = YouTubeCaptionPusher(cfg.youtube_url, cfg.youtube_lang, cfg.youtube_start_enabled)
     event = event_module.EventState.from_config(cfg, config_module.DEFAULT_CONFIG.parent)
     hub.event = event
-    propresenter = propresenter_module.ProPresenterOutput(
-        host=cfg.pp_host, port=cfg.pp_port, surface=cfg.pp_surface,
-        message=cfg.pp_message, token=cfg.pp_token, language=cfg.pp_language,
-        reveal=cfg.pp_reveal, lines=cfg.pp_lines,
-        chars_per_line=cfg.pp_chars_per_line, start_enabled=cfg.pp_start_enabled)
-
+    hub.wall_look = cfg.wall_look
     slide_client = None
     if cfg.slides_enabled:
         try:
@@ -547,16 +541,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
         kind = msg.get("type")
         lang = msg.get("lang") or cfg.source_language
 
-        # ProPresenter follows one language stream - the source by default.
-        # It sees interims too (the module decides whether to send them) and
-        # an operator Clear takes the caption off the ProPresenter surface.
-        if propresenter.enabled:
-            wanted = propresenter.language or cfg.source_language
-            if kind in ("final", "interim") and lang == wanted:
-                propresenter.submit(msg.get("text", ""), kind == "final")
-            elif kind == "clear":
-                asyncio.create_task(propresenter.clear())
-
         if kind != "final":
             return
         if lang == cfg.source_language:
@@ -589,10 +573,10 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
                   # starts itself off this, so it has to arrive with the
                   # first frame rather than after a second request.
                   "tour_completed": setup_state["tour"]},
-        "propresenter": propresenter.status(),
         "slide_settings": slide_settings(),
         "ndi": ndi.status(),
         "overlay_keys": overlay_key_list(),
+        "wall_look": hub.wall_look,
         # The last preflight report, so a status page opened after the check
         # still shows it. A few KB.
         "preflight": last_preflight.get("report"),
@@ -624,10 +608,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
             else:
                 print("[relay] tunnel start_enabled but no public_hostname is set - "
                       "not starting it; set the hostname on the status page first")
-        if cfg.pp_start_enabled and propresenter.configured:
-            await propresenter.start()
-            print(f"[relay] ProPresenter output {propresenter.state}: "
-                  f"{propresenter.surface} at {propresenter.host}:{propresenter.port}")
         if ndi.settings["enabled"]:
             await ndi.start()
         if cfg.overlay_keys:
@@ -680,8 +660,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
             if tunnel.running:
                 await tunnel.stop()
             await ndi.stop()
-            if propresenter.enabled:
-                await propresenter.stop()
 
     # No /docs, /redoc or /openapi.json: they would describe the whole
     # operator API to anyone, including through the public hostname.
@@ -1225,10 +1203,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
         hub.broadcast_event()
         if "state" in fields:
             print(f"[relay] event -> {fields['state']}")
-            if fields["state"] in ("paused", "ended") and propresenter.enabled:
-                # Pausing or ending clears the ProPresenter surface (N-05),
-                # so a stale line never sits on a screen in front of the room.
-                asyncio.create_task(propresenter.clear())
         return JSONResponse({"ok": True, **event.public()}, headers=NO_STORE)
 
     @app.post("/api/event/next")
@@ -1257,8 +1231,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
             print(f"[relay] could not save event settings to disk: {exc}")
         hub.new_session()
         hub.broadcast_event()
-        if propresenter.enabled:
-            asyncio.create_task(propresenter.clear())
         print(f"[relay] next event: session {hub.session_id}, {len(saved)} transcript file(s) archived")
         return JSONResponse({"ok": True, "archived": [p.name for p in saved], **event.public()},
                             headers=NO_STORE)
@@ -1654,8 +1626,7 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
         services this setup depends on. Changes nothing."""
         require_operator(request)
         snap = hub.snapshot()
-        report = await preflight_module.run(
-            snap, propresenter.status() if propresenter.configured else None)
+        report = await preflight_module.run(snap)
         last_preflight["report"] = report
         counts = report.get("counts") or {}
         print(f"[relay] preflight: {report['verdict']} - {counts.get('fail', 0)} to fix, "
@@ -1861,127 +1832,32 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
             print(f"[relay] could not save NDI settings to disk: {exc}")
         return JSONResponse(ndi.status(), headers=NO_STORE)
 
-    @app.post("/api/propresenter")
-    async def api_propresenter(request: Request) -> JSONResponse:
-        """Relay-local, like the tunnel and YouTube panels: configure and
-        switch the direct ProPresenter output (relay/propresenter.py).
+    @app.post("/api/wall-look")
+    async def api_wall_look(request: Request) -> JSONResponse:
+        """Save the wall's look and restyle every wall that is on screen.
 
-        Any subset of {"host", "port", "surface", "message", "token",
-        "language", "reveal", "lines", "chars_per_line"} is applied and
-        saved into event.toml's
-        [propresenter] section; {"enabled": bool} starts or stops delivery;
-        {"probe": true} re-checks the connection now; {"clear": true} takes
-        the caption off the surface. Returns the output's status().
+        {"look": "size=7&color=ffd700"} - the query string a wall address
+        used to carry, or a whole old address to take the look from. Saved to
+        event.toml's [wall] section. A wall address that still carries look
+        settings of its own keeps them: they win over the saved look, so an
+        address pasted into a Prop years ago shows what it always showed.
         """
         require_operator(request)
-        body = await read_json(request)
-        body = body or {}
-        known = ("host", "port", "surface", "message", "token", "language",
-                 "reveal", "lines", "chars_per_line", "interims",
-                 "enabled", "probe", "clear")
-        if not any(k in body for k in known):
-            raise HTTPException(status_code=400, detail=f"send one of: {', '.join(known)}")
-
-        changes = {}
-        if "host" in body:
-            host = text_field(body, "host", 253).lower()
-            if not SAFE_HOSTNAME.match(host):
-                raise HTTPException(status_code=400, detail="host must be a plain DNS name or address")
-            changes["host"] = host
-        if "port" in body:
-            port = body.get("port")
-            if isinstance(port, str) and port.strip().isdigit():
-                port = int(port)
-            if isinstance(port, bool) or not isinstance(port, int) or not (1 <= port <= 65535):
-                raise HTTPException(status_code=400, detail="port must be 1-65535")
-            changes["port"] = port
-        if "surface" in body:
-            surface = body.get("surface")
-            if surface not in propresenter_module.SURFACES:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"surface must be one of {', '.join(propresenter_module.SURFACES)}")
-            changes["surface"] = surface
-        for key in ("message", "token"):
-            if key in body:
-                changes[key] = text_field(body, key, 120, allow_empty=True)
-        if "language" in body:
-            language = text_field(body, "language", 16, allow_empty=True)
-            if language and not transcript_module.SAFE_LANG.match(language):
-                raise HTTPException(status_code=400, detail="language must look like: en, es, zh-Hans")
-            changes["language"] = language
-        if "reveal" in body:
-            reveal = body.get("reveal")
-            if reveal not in propresenter_module.REVEALS:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"reveal must be one of {', '.join(propresenter_module.REVEALS)}")
-            changes["reveal"] = reveal
-        elif "interims" in body:
-            # The name this setting shipped under, still accepted.
-            if not isinstance(body.get("interims"), bool):
-                raise HTTPException(status_code=400, detail="interims must be a boolean")
-            changes["interims"] = body["interims"]
-        if "lines" in body:
-            count = body.get("lines")
-            if isinstance(count, str) and count.strip().isdigit():
-                count = int(count)
-            if isinstance(count, bool) or not isinstance(count, int) \
-                    or not (1 <= count <= propresenter_module.MAX_LINES):
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"lines must be 1-{propresenter_module.MAX_LINES}")
-            changes["lines"] = count
-        if "chars_per_line" in body:
-            width = body.get("chars_per_line")
-            if isinstance(width, str) and width.strip().isdigit():
-                width = int(width)
-            low, high = (propresenter_module.MIN_CHARS_PER_LINE,
-                         propresenter_module.MAX_CHARS_PER_LINE)
-            if isinstance(width, bool) or not isinstance(width, int) or not (low <= width <= high):
-                raise HTTPException(status_code=400,
-                                    detail=f"chars_per_line must be {low}-{high}")
-            changes["chars_per_line"] = width
-        if changes:
-            propresenter.configure(**changes)
-            try:
-                config_module.save_section(config_target(), "[propresenter]", {
-                    "host": propresenter.host, "port": propresenter.port,
-                    "surface": propresenter.surface, "message": propresenter.message,
-                    "token": propresenter.token, "language": propresenter.language,
-                    "reveal": propresenter.reveal, "lines": propresenter.lines,
-                    "chars_per_line": propresenter.chars_per_line,
-                })
-            except OSError as exc:
-                print(f"[relay] could not save ProPresenter settings to disk: {exc}")
-
-        if "enabled" in body:
-            enabled = body.get("enabled")
-            if not isinstance(enabled, bool):
-                raise HTTPException(status_code=400, detail="enabled must be a boolean")
-            if enabled:
-                if not propresenter.configured:
-                    raise HTTPException(status_code=400, detail="set a host and port first")
-                await propresenter.start()
-            else:
-                await propresenter.stop()
-            try:
-                config_module.save_section(config_target(), "[propresenter]",
-                                           {"start_enabled": enabled})
-            except OSError as exc:
-                print(f"[relay] could not save ProPresenter settings to disk: {exc}")
-            print(f"[relay] ProPresenter output {'enabled' if enabled else 'disabled'}")
-        elif body.get("probe") is True:
-            await propresenter.probe()
-        if body.get("clear") is True:
-            await propresenter.clear()
-
-        return JSONResponse({"ok": True, **propresenter.status()}, headers=NO_STORE)
+        body = await read_json(request) or {}
+        if not isinstance(body.get("look"), str) or len(body["look"]) > 2000:
+            raise HTTPException(status_code=400, detail="look must be a wall address or its settings")
+        look = config_module.clean_wall_look(body["look"])
+        hub.set_wall_look(look)
+        try:
+            config_module.save_section(config_target(), "[wall]", {"look": look})
+        except OSError as exc:
+            print(f"[relay] could not save the wall look to disk: {exc}")
+        return JSONResponse({"ok": True, "look": look}, headers=NO_STORE)
 
     @app.post("/api/overlay-keys")
     async def api_overlay_keys(request: Request) -> JSONResponse:
         """Wall output keys (N-09): one per browser-source output - "obs",
-        "propresenter", "lobby" - so a forgotten scene or an old prop can be
+        "projector", "lobby" - so a forgotten scene or an old prop can be
         switched off by revoking its key instead of changing every URL.
 
         {"create": "obs"} makes (or replaces) a key for that name;

@@ -111,15 +111,15 @@
       page: '/tune', chapter: 'Tuner',
       title: 'Sizing the captions',
       body: 'This page exists because every room is different. Set the ' +
-            'captions up once for your screen here, and the address at the ' +
-            'top carries those settings with it.'
+            'captions up once for your screen here. The look is saved, and ' +
+            'every wall on screen follows it.'
     },
     {
       page: '/tune', chapter: 'Tuner', target: '#controls',
       title: 'The controls',
       body: 'Text size, how many lines, colours, alignment and how long a ' +
-            'line stays up. Nothing here changes a running wall - each ' +
-            'change simply rewrites the address at the top of the page.'
+            'line stays up. Each change is saved as you make it, and a ' +
+            'wall that is already on screen changes with it.'
     },
     {
       page: '/tune', chapter: 'Tuner', target: '#stage',
@@ -131,11 +131,10 @@
     {
       page: '/tune', chapter: 'Tuner', target: '#url-card',
       title: 'The address to copy',
-      body: 'This is the whole point of the page. Copy it and paste it into ' +
-            'ProPresenter as a web element, or into OBS as a browser ' +
-            'source. The <b>Copy</b> button turns amber if you change a ' +
-            'setting after copying, so the address in your hand is never ' +
-            'quietly out of date.'
+      body: 'Copy this once and paste it into ProPresenter as a web ' +
+            'element, or into OBS as a browser source. It stays the same ' +
+            'however you change the look, so there is nothing to paste ' +
+            'again.'
     },
     {
       page: '/settings', chapter: 'Settings', target: '#tabs',
@@ -185,13 +184,12 @@
       before: openTab('#tab-audience')
     },
     {
-      page: '/settings', chapter: 'Settings', target: '#panel-pp',
-      title: 'ProPresenter and other outputs',
-      body: 'If the room already runs ProPresenter, captions can be sent ' +
-            'to it directly. Alongside it are the keys for each wall ' +
-            'address, the NDI output, and live captions for a YouTube ' +
-            'broadcast. Every output has its own switch and stays off ' +
-            'until you turn it on.',
+      page: '/settings', chapter: 'Settings', target: '#panel-keys',
+      title: 'The other outputs',
+      body: 'Keys that let one wall address be switched off without ' +
+            'touching the rest, the NDI output for a video switcher, and ' +
+            'live captions for a YouTube broadcast. NDI and YouTube each ' +
+            'have a switch and stay off until you turn them on.',
       before: openTab('#tab-outputs')
     },
     {

@@ -92,10 +92,9 @@ def _check(cid: str, title: str, status: str, detail: str, action: str = "") -> 
     return {"id": cid, "title": title, "status": status, "detail": detail, "action": action}
 
 
-def evaluate(snapshot: dict, probes: dict[str, dict] | None = None,
-             propresenter: dict | None = None) -> dict:
+def evaluate(snapshot: dict, probes: dict[str, dict] | None = None) -> dict:
     """Pure: a status snapshot (hub.snapshot()) and probe results in, a
-    report out. `propresenter` is that output's status() when configured."""
+    report out."""
     probes = probes or {}
     source = snapshot.get("source") or {}
     audio = snapshot.get("audio") or {}
@@ -277,16 +276,6 @@ def evaluate(snapshot: dict, probes: dict[str, dict] | None = None,
                              "No phone has connected yet.",
                              "Scan the QR code with one phone and check that captions appear; "
                              "that proves the wifi path attendees will use."))
-    if propresenter and propresenter.get("enabled"):
-        state = propresenter.get("state")
-        if state == "connected":
-            checks.append(_check("propresenter", "ProPresenter (direct)", "ok",
-                                 f"Connected; {propresenter.get('pushed', 0)} captions sent so far."))
-        else:
-            checks.append(_check("propresenter", "ProPresenter (direct)", "warn",
-                                 f"Enabled but {state}: {propresenter.get('error') or 'not answering'}.",
-                                 "Check ProPresenter's Network setting and the port under Settings. "
-                                 "The Web Fill prop keeps working meanwhile."))
     if youtube.get("configured") and not youtube.get("enabled"):
         checks.append(_check("youtube", "YouTube captions", "skip",
                              "A YouTube ingestion URL is saved but pushing is off.",
@@ -324,14 +313,14 @@ def evaluate(snapshot: dict, probes: dict[str, dict] | None = None,
                        "ok": sum(1 for c in checks if c["status"] == "ok")}}
 
 
-async def run(snapshot: dict, propresenter: dict | None = None) -> dict:
+async def run(snapshot: dict) -> dict:
     """Gather the live inputs (network probes) and evaluate. A few seconds."""
     started = time.perf_counter()
     hosts: list[str] = []
     if (snapshot.get("youtube") or {}).get("configured"):
         hosts.append(YOUTUBE_HOST[0])
     probes = await run_probes(hosts) if hosts else {}
-    report = evaluate(snapshot, probes, propresenter)
+    report = evaluate(snapshot, probes)
     report["ran_at"] = round(time.time(), 3)
     report["duration_ms"] = round((time.perf_counter() - started) * 1000)
     report["probes"] = probes

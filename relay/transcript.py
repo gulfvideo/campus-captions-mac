@@ -99,8 +99,6 @@ def split_for_display(text: str, max_chars: int = MAX_LINE_CHARS,
     block.
 
     The defaults are the cue standard this module writes SRT/VTT against.
-    relay/propresenter.py passes its own pair instead: a ProPresenter text
-    box is whatever width the church made it, not 42 characters.
     """
     lines = wrap_lines(text, max_chars)
     if not lines:

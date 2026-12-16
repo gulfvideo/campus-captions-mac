@@ -33,8 +33,7 @@ Drag them straight onto a page. They come in six groups:
   line exactly as the recogniser would, so they reach the wall, the phones,
   the transcript and any translation.
 - **Audio** — input gain up/down 3 dB (red while clipping), profanity filter.
-- **Outputs** — YouTube captions and ProPresenter on/off with live state, and
-  Clear ProPresenter.
+- **Outputs** — YouTube captions on/off with live state.
 - **Status** — read-only keys: fault alarm, viewer count, audio state, backend.
 
 ## The one key worth having in your eyeline
@@ -51,7 +50,7 @@ third row.
 `asr_stream_open`, `audio_state`, `audio_level` (0–100), `audio_gain_db`,
 `backend`, `device`, `profanity_filter`, `fault`, `viewers_total`,
 `viewers_phone`, `viewers_wall`, `transcript_lines`, `tunnel_connected`,
-`last_caption`, `youtube`, `youtube_pushed`, `propresenter`, `latency_final`.
+`last_caption`, `youtube`, `youtube_pushed`, `latency_final`.
 
 ## If the connection will not come up
 

@@ -274,8 +274,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: s
     <div class="cards three">
       <div class="card">
         <h3>The wall</h3>
-        <p>A transparent browser source you add once to ProPresenter, OBS or vMix. Font, size, position and line count are set from the URL. It never shows a spinner or an error on a screen the audience can see; when something breaks, the bar goes empty.</p>
-        <p>It can also send captions straight into ProPresenter over its network API, with no web layer at all.</p>
+        <p>A transparent browser source you add once to ProPresenter, OBS or vMix. Font, size, position and line count are set once in the app, and the screen follows. It never shows a spinner or an error on a screen the audience can see; when something breaks, the bar goes empty.</p>
         <span class="mono">ProPresenter prop · OBS browser source · vMix title</span>
       </div>
       <div class="card">
@@ -326,7 +325,6 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: s
           <tr><td>Spanish line on the phone</td><td class="num">1.0 s</td><td class="num">1.7 s</td><td>After the English line commits</td></tr>
           <tr><td>Chinese or Korean line on the phone</td><td class="num">1.6 s</td><td class="num">2.0 s</td><td>Same run, same lines</td></tr>
           <tr><td>Read aloud clip ready</td><td class="num">0.6 s</td><td class="num">1.6 s (max)</td><td>Per line, 48 characters median, synthesized on the Mac</td></tr>
-          <tr><td>ProPresenter round trip</td><td class="num" colspan="2">Shown live in the app</td><td>The settings panel reports median and p95 for your own ProPresenter</td></tr>
           <tr><td>Cost per hour</td><td class="num" colspan="2">$0.00</td><td>No account, no key, no metering anywhere in the app</td></tr>
           <tr><td>Tests run on every change</td><td class="num" colspan="2">256</td><td>In the public repository's continuous integration</td></tr>
         </tbody>
@@ -416,7 +414,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: s
         </div>
         <div class="row" id="companion" style="grid-template-columns:1fr">
           <div class="row-key">Stream Deck</div>
-          <p>A <a href="https://bitfocus.io/companion">Bitfocus Companion</a> module runs the event, the captions, the microphone gain and the YouTube and ProPresenter outputs from a Stream Deck, with keys that light up when something is wrong. <a href="https://github.com/gulfvideo/campus-captions-mac/releases/latest/download/campus-captions-companion.tgz">Download the module</a>, then in Companion open <b>Modules</b>, choose <b>Import module package</b> and pick the file. Add a Campus Captions connection and paste the token from the menu bar's <b>Copy Token for Companion</b>. Needs Companion 4.2 or newer.</p>
+          <p>A <a href="https://bitfocus.io/companion">Bitfocus Companion</a> module runs the event, the captions, the microphone gain and the YouTube output from a Stream Deck, with keys that light up when something is wrong. <a href="https://github.com/gulfvideo/campus-captions-mac/releases/latest/download/campus-captions-companion.tgz">Download the module</a>, then in Companion open <b>Modules</b>, choose <b>Import module package</b> and pick the file. Add a Campus Captions connection and paste the token from the menu bar's <b>Copy Token for Companion</b>. Needs Companion 4.2 or newer.</p>
         </div>
         <div class="row" style="grid-template-columns:1fr">
           <div class="row-key">Source</div>

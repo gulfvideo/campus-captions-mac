@@ -21,7 +21,6 @@ export const variableDefinitions = [
 	{ variableId: 'last_caption', name: 'Last committed caption' },
 	{ variableId: 'youtube', name: 'YouTube captions (on/off/error)' },
 	{ variableId: 'youtube_pushed', name: 'YouTube captions - lines sent' },
-	{ variableId: 'propresenter', name: 'ProPresenter output state' },
 	{ variableId: 'latency_final', name: 'Caption latency (seconds, median)' },
 ]
 
@@ -68,7 +67,6 @@ export function valuesFromSnapshot(snapshot) {
 		last_caption: asr.last_final_text ?? '',
 		youtube: youtube.enabled ? (youtube.error ? 'error' : 'on') : 'off',
 		youtube_pushed: youtube.pushed ?? 0,
-		propresenter: snapshot.propresenter?.state ?? 'off',
 		latency_final: latency == null ? '' : Number(latency).toFixed(1),
 	}
 }

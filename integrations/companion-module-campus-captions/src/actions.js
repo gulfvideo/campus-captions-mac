@@ -284,23 +284,6 @@ export function getActions(self) {
 			},
 		},
 
-		propresenter: {
-			name: 'Outputs: ProPresenter',
-			description: 'Sends captions straight to ProPresenter, as set up in Settings.',
-			options: [ONOFF],
-			callback: async ({ options }) => {
-				const enabled = onOff(options.mode, self.state?.propresenter?.enabled)
-				await send('/api/propresenter', { enabled }, `ProPresenter -> ${enabled}`)
-			},
-		},
-
-		propresenter_clear: {
-			name: 'Outputs: clear ProPresenter',
-			description: 'Takes the current caption off the ProPresenter surface.',
-			options: [],
-			callback: async () => send('/api/propresenter', { clear: true }, 'Clear ProPresenter'),
-		},
-
 		tunnel: {
 			name: 'Outputs: public tunnel',
 			description: 'Lets phones off the venue network reach the captions, as set up in Settings.',

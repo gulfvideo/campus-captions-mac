@@ -303,7 +303,7 @@ class RelayBoundaryTests(unittest.TestCase):
         self.assertEqual(self.http('/api/slides', 'POST', {'url': 'http://evil.example'})[0], 405)
         self.assertIn(self.http('/api/slides/trigger')[0], (401,404))
         self.assertIn(self.http('/v1/presentation/active/next/trigger')[0], (401,404))
-        self.assertEqual(self.http('/api/propresenter', 'POST', {'enabled': True})[0], 401)
+        self.assertEqual(self.http('/api/wall-look', 'POST', {'look': 'size=9'})[0], 401)
 
     def test_settings_auth_validation_persistence_and_live_apply(self):
         import tomllib

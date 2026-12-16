@@ -14,6 +14,7 @@ import secrets
 import socket
 import sys
 import tomllib
+import urllib.parse
 from dataclasses import dataclass, field
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -326,21 +327,6 @@ class RelayConfig:
     event_logo_alt: str = ""
     event_disclaimer: str = ""
 
-    # [propresenter] - direct caption output, see relay/propresenter.py
-    pp_host: str = "127.0.0.1"
-    pp_port: int = 1025
-    pp_surface: str = "stage_message"
-    pp_message: str = "Live Captions"
-    pp_token: str = "Caption"
-    pp_language: str = ""            # "" = the source language
-    # "line" = finals only, "word" = stream the in-progress text too. The
-    # wall takes the same setting under the same name (viewer/wall.html
-    # ?reveal=), so an operator learns it once.
-    pp_reveal: str = "line"
-    pp_lines: int = 2                # never more than two; see propresenter.MAX_LINES
-    pp_chars_per_line: int = 42
-    pp_start_enabled: bool = False
-
     # [slides] - separate, read-only audience thumbnails; disabled by default.
     slides_enabled: bool = False
     slides_host: str = "127.0.0.1"
@@ -351,6 +337,10 @@ class RelayConfig:
     # [overlay] keys = ["obs:abc123", ...] - one revocable key per browser-source
     # output. Empty means the wall needs no key (the pre-key behaviour).
     overlay_keys: dict[str, str] = field(default_factory=dict)
+    # [wall] look - the wall's size, colours and position as the query string
+    # the tuner used to put in every wall address ("size=7&color=ffd700").
+    # Empty means the built-in look. See clean_wall_look.
+    wall_look: str = ""
     # [ndi] - as written by the Settings page; validated by relay/ndi.py,
     # which also holds the defaults. Empty means NDI output has never been on.
     ndi: dict = field(default_factory=dict)
@@ -432,28 +422,9 @@ def load(path: Path | None = None) -> RelayConfig:
             if isinstance(offered, list):
                 cfg.offer_languages = tuple(str(x) for x in offered)
 
-            pp = data.get("propresenter", {}) or {}
-            cfg.pp_host = str(pp.get("host", cfg.pp_host)).strip()
-            cfg.pp_port = int(pp.get("port", cfg.pp_port))
-            cfg.pp_surface = str(pp.get("surface", cfg.pp_surface))
-            cfg.pp_message = str(pp.get("message", cfg.pp_message))
-            cfg.pp_token = str(pp.get("token", cfg.pp_token))
-            cfg.pp_language = str(pp.get("language", cfg.pp_language)).strip()
-            # `interims = true/false` is what this setting was called before
-            # it grew a second value; an existing event.toml still works.
-            if "reveal" in pp:
-                cfg.pp_reveal = str(pp.get("reveal") or cfg.pp_reveal).strip().lower()
-            elif "interims" in pp:
-                cfg.pp_reveal = "word" if bool(pp.get("interims")) else "line"
-            if cfg.pp_reveal not in ("word", "line"):
-                cfg.pp_reveal = "line"
-            cfg.pp_lines = max(1, min(2, int(pp.get("lines", cfg.pp_lines))))
-            cfg.pp_chars_per_line = max(12, min(120, int(
-                pp.get("chars_per_line", cfg.pp_chars_per_line))))
-            cfg.pp_start_enabled = bool(pp.get("start_enabled", cfg.pp_start_enabled))
-
             if isinstance(data.get("ndi"), dict):
                 cfg.ndi = dict(data["ndi"])
+            cfg.wall_look = clean_wall_look((data.get("wall", {}) or {}).get("look", ""))
 
             slides = data.get("slides", {})
             if not isinstance(slides, dict):
@@ -698,8 +669,26 @@ def _toml_literal(value) -> str:
     return _quote(str(value))
 
 
+# What a saved wall look may carry. Everything else a wall address can hold
+# is about one screen, not the look (lang, key), or is a tool (text, soak,
+# debug, relay), and stays in the address. Values are not range-checked
+# here: wall.html clamps every one of them, as it always has for addresses.
+WALL_LOOK_PARAMS = ("size", "bottom", "width", "maxchars", "lines", "opacity", "pad",
+                    "radius", "idle", "fade", "color", "bar", "align", "font", "reveal",
+                    "welcome", "nostatus")
+
+
+def clean_wall_look(look) -> str:
+    """A wall address, or just its query string, reduced to its look."""
+    if not isinstance(look, str):
+        return ""
+    query = urllib.parse.urlsplit(look).query if "?" in look else look
+    pairs = [(k, v[:32]) for k, v in urllib.parse.parse_qsl(query) if k in WALL_LOOK_PARAMS]
+    return urllib.parse.urlencode(list(dict(pairs).items()))
+
+
 def parse_overlay_keys(items: list) -> dict[str, str]:
-    """["obs:abc123", "propresenter:def456"] -> {"obs": "abc123", ...}.
+    """["obs:abc123", "projector:def456"] -> {"obs": "abc123", ...}.
     Malformed entries are skipped, never fatal - a typo in the config must
     not take the wall down."""
     out: dict[str, str] = {}

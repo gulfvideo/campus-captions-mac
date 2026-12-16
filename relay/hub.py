@@ -105,6 +105,7 @@ class Hub:
         # so a late joiner in Spanish replays Spanish.
         self.finals: dict[str, deque[dict]] = {}
         self.state = RelayState(session_id=self.session_id)
+        self.wall_look = ""           # saved wall look, a query string; see set_wall_look
         self.on_event = None          # optional callback(msg) for logging
         self.youtube = None           # optional YouTubeCaptionPusher; set by server.py
         # Called with each committed source-language line. The server uses it to
@@ -209,6 +210,12 @@ class Hub:
         elif not st.stream_open:
             fault = "stream_closed"
         return {"source": st.source_connected, "audio": audio, "asr": asr, "fault": fault}
+
+    def set_wall_look(self, look: str) -> None:
+        """The wall's look changed on the tune page: every wall on screen
+        restyles itself now. Phones get the message too and ignore it."""
+        self.wall_look = look
+        self.broadcast({"type": "look", "look": look})
 
     def broadcast_event(self) -> None:
         if self.event is not None:
@@ -327,6 +334,7 @@ class Hub:
             "protocol": 1,
             "lang": lang,
             "event": self.event.public() if self.event is not None else None,
+            "look": self.wall_look,
         }, ensure_ascii=False))
         depth = REPLAY_FOR_ROLE[role]
         buffer = self.finals.get(lang) or deque()

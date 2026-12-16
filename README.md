@@ -369,7 +369,7 @@ a password:
 | `GET`/`POST /api/backend-options` | recognition tuning that used to be `event.toml`-only: Whisper's `compute_type`/`interim_interval`/`silence_commit`, and the Apple locale. Saved to disk *and* pushed to the running capture client, which rebuilds its backend |
 | `POST /api/relay` | `{"port": 8001}` - save the port and restart the relay on it; the capture client follows, see below |
 | `POST /api/preflight` | run the preflight check now: a verdict plus findings with what to do about each, see below |
-| `POST /api/propresenter` | direct ProPresenter caption output: settings, enable, probe, clear - relay-local, see below |
+| `POST /api/wall-look` | `{"look": "size=7&color=ffd700"}` - save the wall's look and restyle every wall on screen; see docs/MESSAGES.md |
 | `POST /api/overlay-keys` | `{"create": "obs"}` / `{"revoke": "obs"}` - wall output keys, see below |
 | `POST /api/youtube-captions` | `{"enabled": true}` - relay-local, see below |
 
@@ -449,45 +449,10 @@ the module; `docs/HOST-COMPATIBILITY.md` is where a venue's results go. The
 evaluation is a pure function of a snapshot, so `tests/test_preflight.py`
 covers every verdict without a relay.
 
-## Direct ProPresenter output
-
-`relay/propresenter.py` pushes captions into a local ProPresenter over its
-network API (Settings → Network → Enable Network), the same relay-local
-output-endpoint pattern as the YouTube pusher: a Settings page panel, an
-enable toggle, health states, finals only by default. Two surfaces, one
-config key apart:
-
-| `surface` | ProPresenter API calls | What the church sets up |
-|---|---|---|
-| `stage_message` | `PUT /v1/stage/message` (text), `DELETE` to clear | a stage layout with a Stage Message element on the screen that should show captions |
-| `message` | `GET /v1/messages` to find the Message by name, `POST /v1/message/{id}/trigger` with one token filled, `GET .../clear` | a Message called (by default) "Live Captions" with one text token called "Caption"; its theme decides the look |
-
-Which one is right is the N-04 spike's question, answered on a real
-ProPresenter - `docs/PROPRESENTER_SPIKE.md` is the test plan. Nothing else in
-ProPresenter is ever touched: no slides, playlists, props or macros.
-
-Behaviour worth knowing: `reveal` decides how the caption arrives - `line`
-(the default) changes the surface once per finished sentence, `word` also
-streams the in-progress text, and when it does only the newest pending
-interim is ever delivered (a slot, not a queue). The wall takes the same
-setting under the same name, so it is one thing to explain to an operator.
-Captions are wrapped here to at most two lines against `chars_per_line`,
-because the API gives no way to ask how wide the text box is and
-ProPresenter will otherwise reflow and shrink a paragraph to fit; a sentence
-too long for one page becomes several, each held long enough to read. Every API call is
-timed and the panel shows the median and p95 round trip - the N-06 "adds no
-more than 500 ms at p95" figure, measured. Three consecutive failures mark it
-`disconnected`; it then probes every few seconds and resumes on its own.
-Pausing or ending the event, an operator Clear, and Disable all clear the
-caption surface. Phones, translation, the recorder and YouTube are untouched
-by any of it - a dead ProPresenter costs one output, not the service.
-`tests/fake_propresenter.py` imitates the API for the unit tests, the smoke
-test, and a local soak (`python tests/fake_propresenter.py 1025`).
-
 ## Wall output keys
 
 `POST /api/overlay-keys` creates one revocable key per browser-source output
-("obs", "propresenter", "lobby"). While any key exists, `/ws/viewer?role=wall`
+("obs", "projector", "lobby"). While any key exists, `/ws/viewer?role=wall`
 without a valid `?key=` is accepted and closed with code 4403, and revoking a
 key closes that output's live sockets at once - so a forgotten OBS scene or an
 old prop can be switched off without editing every URL. With no keys the wall
@@ -568,8 +533,9 @@ and only a final may break one.
 
 ### Query parameters
 
-Everything is tunable from the URL, so it can be adjusted inside ProPresenter in
-the field with no rebuild. The bare URL with no parameters works.
+The tune page saves these as the wall's look and every wall follows it. Any of
+them can also go in one wall's own URL, where it wins for that wall. The bare
+URL with no parameters works.
 
 | Param | Default | Effect |
 |---|---|---|

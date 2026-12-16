@@ -129,12 +129,6 @@ class VerdictTests(unittest.TestCase):
         wall = next(c for c in report["checks"] if c["id"] == "wall")
         self.assertIn("ProPresenter", wall["action"])
 
-    def test_propresenter_disconnected_is_a_warning(self):
-        report = preflight.evaluate(snapshot(), GOOD_PROBE,
-                                    propresenter={"enabled": True, "state": "disconnected",
-                                                  "error": "Connection refused"})
-        self.assertEqual(status_of(report, "propresenter"), "warn")
-
     def test_failures_sort_first(self):
         report = preflight.evaluate(snapshot(source={"connected": False}, viewers={"wall": 0}), {})
         self.assertEqual(report["checks"][0]["status"], "fail")

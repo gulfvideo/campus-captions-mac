@@ -340,33 +340,12 @@ try:
     st, h, b = http("GET", "/api/transcript.vtt")
     check("  .vtt without auth -> 401", st == 401, f"{st}")
 
-    # --- direct ProPresenter output, against the fake API ------------------------
-    sys.path.insert(0, os.path.join(ROOT, "tests"))
-    from fake_propresenter import FakeProPresenter
-    with FakeProPresenter() as fake:
-        st, h, b = http("POST", "/api/propresenter", body={"host": "127.0.0.1", "port": fake.port, "surface": "stage_message"}, headers=bearer)
-        check("POST /api/propresenter settings -> 200, saved, still off", st == 200 and json.loads(b).get("state") == "off" and json.loads(b).get("port") == fake.port, f"{st} {b[:120]}")
-        st, h, b = http("POST", "/api/propresenter", body={"enabled": True}, headers=bearer)
-        out = json.loads(b) if st == 200 else {}
-        check("POST /api/propresenter enabled -> connected with version", st == 200 and out.get("state") == "connected" and (out.get("version") or {}).get("api_version") == "v1", f"{st} {out.get('state')} {out.get('error')}")
-        http("POST", "/api/control", body={"action": "caption", "text": "[Music]"}, headers=bearer)
-        time.sleep(0.6)
-        check("  an operator caption reached the stage message", fake.stage_message == "[Music]", repr(fake.stage_message))
-        http("POST", "/api/event", body={"state": "paused"}, headers=bearer)
-        time.sleep(0.6)
-        check("  pausing the event cleared the stage message", fake.stage_message is None, repr(fake.stage_message))
-        http("POST", "/api/event", body={"state": "live"}, headers=bearer)
-        st, h, b = http("POST", "/api/propresenter", body={"surface": "message", "message": "Live Captions", "token": "Caption", "probe": True}, headers=bearer)
-        out = json.loads(b) if st == 200 else {}
-        check("  switching to the Message surface resolves the Message by name", st == 200 and out.get("message_id") == "11111111-2222-3333-4444-555555555555", f"{st} {out.get('state')} {out.get('error')}")
-        st, h, b = http("POST", "/api/propresenter", body={"surface": "nonsense"}, headers=bearer)
-        check("  bad surface -> 400", st == 400, f"{st}")
-        st, h, b = http("POST", "/api/propresenter", body={"enabled": True})
-        check("  without auth -> 401", st == 401, f"{st}")
-        st, h, b = http("GET", "/api/status", headers=bearer)
-        snap = json.loads(b)
-        check("  status snapshot carries propresenter and overlay_keys, no caption text", snap.get("propresenter", {}).get("state") == "connected" and snap.get("overlay_keys") == [] and "[Music]" not in json.dumps(snap.get("propresenter")), str(snap.get("propresenter"))[:120])
-        http("POST", "/api/propresenter", body={"enabled": False}, headers=bearer)
+    # --- the saved wall look ------------------------------------------------------
+    st, h, b = http("POST", "/api/wall-look", body={"look": "http://x/wall?size=9&key=nope&color=ffd700"}, headers=bearer)
+    check("POST /api/wall-look keeps the look and drops the rest", st == 200 and json.loads(b).get("look") == "size=9&color=ffd700", f"{st} {b[:80]}")
+    st, h, b = http("POST", "/api/wall-look", body={"look": "size=9"})
+    check("  without auth -> 401", st == 401, f"{st}")
+    http("POST", "/api/wall-look", body={"look": ""}, headers=bearer)
 
     # --- wall output keys -------------------------------------------------------
     st, h, b = http("POST", "/api/overlay-keys", body={"create": "obs"}, headers=bearer)

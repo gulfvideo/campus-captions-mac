@@ -205,27 +205,6 @@ export function getPresets(label) {
 				{ feedbackId: 'youtube_error', options: {}, style: { bgcolor: AMBER, color: BLACK } },
 			],
 		},
-		propresenter: {
-			type: 'button',
-			category: 'Outputs',
-			name: 'ProPresenter output (toggle)',
-			style: base('ProPres\\nOutput'),
-			steps: press('propresenter', { mode: 'toggle' }),
-			feedbacks: [
-				{ feedbackId: 'propresenter_state', options: { state: 'connected' }, style: { bgcolor: GREEN, color: WHITE } },
-				{ feedbackId: 'propresenter_state', options: { state: 'degraded' }, style: { bgcolor: AMBER, color: BLACK } },
-				{ feedbackId: 'propresenter_state', options: { state: 'disconnected' }, style: { bgcolor: RED, color: WHITE } },
-			],
-		},
-		propresenter_clear: {
-			type: 'button',
-			category: 'Outputs',
-			name: 'Clear ProPresenter',
-			style: base('Clear\\nProPres'),
-			steps: press('propresenter_clear'),
-			feedbacks: [],
-		},
-
 		backend: {
 			type: 'button',
 			category: 'Status',

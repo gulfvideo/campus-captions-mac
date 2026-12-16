@@ -119,7 +119,7 @@
   var barOn = false, lastTextAt = 0, lastMsgAt = 0, startedAt = 0;
   var sock = null, reconnTimer = null, attempts = 0, lastDelay = 0;
   var sessionId = null, lastSeq = -1, msgCount = 0, clipped = false;
-  var mode = 'live';
+  var mode = 'live', savedLook = '';
 
   function now() { return Date.now(); }
   function log() {
@@ -408,6 +408,27 @@
     if (prev !== ev.state && (ev.state === 'starting' || ev.state === 'ended')) resetLines();
   }
 
+  // ---- the saved look ---------------------------------------------------
+  // The look is saved on the relay (the tune page) and arrives on the
+  // socket: with the hello, and again whenever the operator changes it, so a
+  // wall that is on screen restyles itself without anyone touching its
+  // address. Settings in this wall's own address still win - an address
+  // pasted into a Prop before the look was saved shows what it always did.
+
+  function applyLook(look) {
+    if (typeof look !== 'string' || look === savedLook) return;
+    savedLook = look;
+    var merged = new URLSearchParams(look);
+    new URLSearchParams(location.search).forEach(function (v, k) { merged.set(k, v); });
+    P = merged;
+    var lines = cfg.lines;
+    cfg = readConfig();
+    applyStyle();
+    if (cfg.lines !== lines) { resetLines(); buildRows(); }
+    fitMaxChars();
+    log('look', look || '(built-in)');
+  }
+
   // ---- websocket ---------------------------------------------------------
 
   function wsUrl() {
@@ -488,6 +509,7 @@
       sessionId = m.session_id || null;
       lastSeq = -1;                        // the replay burst carries older seqs
       if (m.event) applyEvent(m.event);
+      applyLook(m.look);
       return;
     }
     if (typeof m.seq === 'number') {
@@ -499,6 +521,7 @@
       case 'final':     onFinal(m.text || '', !!m.replay); break;
       case 'clear':     resetLines(); break;
       case 'event':     applyEvent(m); break;
+      case 'look':      applyLook(m.look); break;
       case 'heartbeat':
         if (m.session_id && sessionId && m.session_id !== sessionId) {
           sessionId = m.session_id;

@@ -44,15 +44,13 @@ SETTINGS_BY_TAB = {
     "audience": ["event-disclaimer", "event-logo-alt", "event-image", "event-logo",
                  "lang-grid", "slides-enabled", "slides-where", "slides-host",
                  "slides-port", "slides-screen"],
-    "outputs": ["key-name", "pp-enabled", "pp-host", "pp-port", "pp-surface",
-                "pp-message", "pp-token", "pp-language", "pp-reveal", "pp-chars",
-                "btn-pp-probe", "btn-pp-clear", "ndi-enabled", "ndi-key", "ndi-fps",
-                "ndi-size", "ndi-width", "ndi-height", "ndi-url", "btn-ndi-update",
+    "outputs": ["key-name", "ndi-enabled", "ndi-key", "ndi-fps",
+                "ndi-size", "ndi-width", "ndi-height", "btn-ndi-update",
                 "youtube-enabled", "youtube-url"],
     "system": ["window-app", "window-browser", "relay-port", "tunnel-enabled",
                "tunnel-hostname", "tunnel-token", "btn-update-check"],
 }
-SWITCHES = ["profanity-on", "slides-enabled", "pp-enabled", "ndi-enabled",
+SWITCHES = ["profanity-on", "slides-enabled", "ndi-enabled",
             "youtube-enabled", "tunnel-enabled"]
 
 
@@ -141,7 +139,7 @@ class DesignSystemTests(unittest.TestCase):
 
     def test_every_panel_with_fields_has_the_same_action_row(self):
         drafts = self.drafts()
-        self.assertEqual(sorted(drafts), ["event", "ndi", "port", "pp", "slides",
+        self.assertEqual(sorted(drafts), ["event", "ndi", "port", "slides",
                                           "translation", "tuning", "tunnel", "youtube"])
         present = set(ids(SETTINGS))
         for name, body in drafts.items():
@@ -164,7 +162,7 @@ class DesignSystemTests(unittest.TestCase):
             self.assertIn("showSwitch('" + switch + "'", js)
 
     def test_no_enable_disable_button_pairs_are_left(self):
-        for gone in ("btn-pp-enable", "btn-youtube-enable", "btn-tunnel-enable",
+        for gone in ("btn-youtube-enable", "btn-tunnel-enable",
                      "btn-profanity-enable", "btn-ndi-toggle"):
             self.assertNotIn(gone, SETTINGS)
 
@@ -178,7 +176,7 @@ class DesignSystemTests(unittest.TestCase):
 
     def test_ndi_fields_stay_a_draft_and_the_attribution_stays_visible(self):
         js = script_of(SETTINGS)
-        update = js[js.index("function updateNdi"):js.index("// ---- ProPresenter captions")]
+        update = js[js.index("function updateNdi"):js.index("// ---- wall output keys")]
         self.assertNotIn("enabled", update)          # Update output never switches it
         self.assertIn('id="btn-ndi-update" type="button">Update output<', SETTINGS)
         legal = re.search(r'<div class="([^"]*)" id="ndi-legal">(.*?)</div>', SETTINGS, re.DOTALL)
@@ -300,6 +298,29 @@ class RememberedTests(unittest.TestCase):
             self.assertIn(r.status_code, (401, 403), r.text)
         self.assertEqual(self.saved()["capture"]["backend"], "auto")
         self.assertIs(self.saved()["keywords"]["profanity_filter"], True)
+
+    def test_the_wall_look_is_saved_pushed_and_handed_to_a_new_wall(self):
+        app = self.client.app
+        with self.client.websocket_connect("/ws/viewer?role=wall") as wall:
+            self.assertEqual(wall.receive_json()["look"], "")
+            # A whole old address works; only its look survives.
+            r = self.client.post("/api/wall-look", json={
+                "look": "http://x/wall?size=9&key=k&relay=evil&text=hi&color=ffd700"})
+            self.assertEqual(r.json()["look"], "size=9&color=ffd700")
+            pushed = wall.receive_json()
+            self.assertEqual((pushed["type"], pushed["look"]), ("look", "size=9&color=ffd700"))
+        self.assertEqual(self.saved()["wall"]["look"], "size=9&color=ffd700")
+        with self.client.websocket_connect("/ws/viewer?role=wall") as wall:
+            self.assertEqual(wall.receive_json()["look"], "size=9&color=ffd700")
+        self.assertEqual(config_module.load(self.path).wall_look, "size=9&color=ffd700")
+        self.assertEqual(self.client.post("/api/wall-look", json={"look": 5}).status_code, 400)
+        self.assertEqual(app.state.hub.wall_look, "size=9&color=ffd700")
+
+    def test_an_old_propresenter_section_is_ignored_not_an_error(self):
+        self.path.write_text(self.path.read_text(encoding="utf-8")
+                             + '\n[propresenter]\nhost = "10.0.0.5"\nstart_enabled = true\n',
+                             encoding="utf-8")
+        config_module.load(self.path)
 
     def test_saving_one_thing_leaves_the_rest_of_the_file_alone(self):
         self.control(action="select_backend", backend="apple_speech")

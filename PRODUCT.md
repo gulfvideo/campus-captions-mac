@@ -62,8 +62,7 @@ framework. There is no cloud option to opt into.
   stream or the hearing loop.
 - The wall output is consumed as a browser source: a ProPresenter web Prop,
   an OBS browser source, or a vMix title, laid over whatever is already on
-  screen. Captions can also be sent into ProPresenter directly, with no web
-  layer.
+  screen, or an NDI source for a switcher.
 - Audience phones reach the relay over the venue LAN, usually via a QR page
   put on screen before doors. Reaching viewers outside the building requires
   a tunnel the venue sets up.

@@ -1,3 +1,6 @@
+> **Historical.** The direct ProPresenter caption output this spike planned was
+> removed; captions reach ProPresenter as a web fill showing the wall address.
+
 # ProPresenter integration spike (N-04) — test plan
 
 For whoever has ProPresenter in front of them. Everything on the relay side is
