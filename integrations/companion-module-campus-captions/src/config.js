@@ -20,7 +20,9 @@ export const configFields = [
 		required: true,
 		tooltip:
 			'The Mac\'s LAN address, e.g. 10.0.1.24. Control is refused through the ' +
-			'public tunnel hostname by design, so a tunnel domain will not work here.',
+			'public tunnel hostname by design, so a tunnel domain will not work here. ' +
+			'Anything other than 127.0.0.1 sends the operator token over the network ' +
+			'unencrypted: only do that on a wired or staff-only network, never the audience Wi-Fi.',
 	},
 	{
 		type: 'number',

@@ -20,6 +20,7 @@ import tempfile
 import threading
 import urllib.request
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -67,6 +68,11 @@ class RoundTripTests(unittest.TestCase):
         # underneath is not what any of these tests are about.
         self.dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.root = Path(self.dir.name)
+        # The test app is ad-hoc signed; no fixture can carry the project's
+        # Developer ID. The team pin has its own test in test_updater_macos.
+        team = mock.patch.object(up, "TEAM_ID", None)
+        team.start()
+        self.addCleanup(team.stop)
         self.served = self.root / "served" / "v99.0.0-beta"
         self.served.mkdir(parents=True)
 

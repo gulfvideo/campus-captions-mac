@@ -47,9 +47,34 @@ ALLOWED_HOSTS = frozenset({"upload.youtube.com"})
 def valid_ingestion_url(url: str) -> bool:
     try:
         parts = urllib.parse.urlsplit(url)
-    except ValueError:
+        return (parts.scheme in ("http", "https") and not parts.username
+                and not parts.port and (parts.hostname or "").lower() in ALLOWED_HOSTS)
+    except ValueError:                  # a malformed port raises on access
         return False
-    return parts.scheme in ("http", "https") and (parts.hostname or "").lower() in ALLOWED_HOSTS
+
+
+def https_url(url: str) -> str:
+    """The URL to actually post to: YouTube shows the ingestion URL as
+    http://, but it is a credential, so it only ever travels over https.
+    Empty when it is not a YouTube ingestion URL at all - including one read
+    from event.toml, which is not checked anywhere else."""
+    url = (url or "").strip()
+    if not url or not valid_ingestion_url(url):
+        return ""
+    parts = urllib.parse.urlsplit(url)
+    return urllib.parse.urlunsplit(("https",) + tuple(parts)[1:])
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect would carry the caption text, and the cid, somewhere the
+    host check never saw. Treat it as the error it is."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code,
+                                     f"refused redirect to {newurl[:80]}", headers, fp)
+
+
+_opener = urllib.request.build_opener(_NoRedirect)
 
 
 def env_key_for(lang: str) -> str:
@@ -70,7 +95,7 @@ def urls_from_env(languages: list[str]) -> dict[str, str]:
             print(f"[relay] ignoring {env_key_for(lang)}: not a YouTube ingestion URL "
                   f"(host must be one of {', '.join(sorted(ALLOWED_HOSTS))})")
             continue
-        found[lang] = value
+        found[lang] = https_url(value)
     return found
 
 
@@ -80,7 +105,9 @@ class YouTubeCaptionPusher:
     on without one."""
 
     def __init__(self, url: str = "", lang: str = "en-US", start_enabled: bool = False):
-        self.url = (url or "").strip()
+        self.url = https_url(url)
+        if url and not self.url:
+            print("[relay] ignoring the saved YouTube URL: not a YouTube ingestion URL")
         self.lang = lang or "en-US"
         self.configured = bool(self.url)
         self.enabled = start_enabled and self.configured
@@ -121,7 +148,7 @@ class YouTubeCaptionPusher:
             },
         )
         try:
-            with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+            with _opener.open(request, timeout=REQUEST_TIMEOUT) as response:
                 response.read()
             self._seq = next_seq
             self.error = None
@@ -144,7 +171,7 @@ class YouTubeCaptionPusher:
     def configure(self, url: str, lang: str | None = None) -> None:
         """Set a new ingestion URL from the status page - a distinct stream
         gets its own sequence, so seq resets when the URL actually changes."""
-        url = (url or "").strip()
+        url = https_url(url)
         if url != self.url:
             self._seq = 0
             self.error = None

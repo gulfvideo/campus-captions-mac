@@ -24,8 +24,13 @@ on:
         type: boolean
         default: false
 
+# Read-only by default. Only the publish job, which holds no signing secret
+# and runs no build code, may write to the repository.
 permissions:
-  contents: write        # needed to attach the apps to the release
+  contents: read
+
+# Actions are pinned to full commit SHAs (the comment says which tag): a
+# moved tag must not be able to run new code next to the signing identity.
 
 jobs:
   # ------------------------------------------------------------------ macOS
@@ -36,6 +41,11 @@ jobs:
     name: macOS app (Apple Silicon)
     runs-on: macos-latest
     timeout-minutes: 40
+    # Holds the Developer ID and notarization secrets. Configure this
+    # environment in Settings -> Environments with required reviewers and
+    # move the four signing secrets into it, so a signed build needs a
+    # second person's approval.
+    environment: release
     env:
       # Developer ID signing and notarization, when the secrets exist (see
       # README "Signing"). Without them the build is ad-hoc signed, as a
@@ -43,9 +53,24 @@ jobs:
       HAS_SIGNING: ${{ secrets.DEVID_P12_BASE64 != '' }}
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0               # for the main-branch check below
+          persist-credentials: false   # no later step needs a write token
 
-      - uses: actions/setup-python@v6
+      - name: Refuse to release code that is not on main
+        # A v* tag on an unreviewed commit would otherwise be signed and
+        # become the release every installed copy updates to. Manual test
+        # builds from a branch stay possible; the environment's required
+        # reviewers are what gate those.
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
+            echo "::error::$GITHUB_SHA is not on main; refusing to build a signed release from it"
+            exit 1; }
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.14"
           cache: pip
@@ -167,6 +192,14 @@ jobs:
             echo "no executable inside $app"; exit 1; }
           codesign --verify --strict "$app" || {
             echo "the bundle is not validly signed"; exit 1; }
+          if [ "$HAS_SIGNING" = true ]; then
+            # The exact check relay/updater.py makes before installing an
+            # update. A build that fails it would be refused by every
+            # installed copy, so it must not be published.
+            codesign --verify --strict --deep \
+              -R '=anchor apple generic and certificate leaf[subject.OU] = "7V4HF8KNDA"' "$app" || {
+              echo "the app would be refused by the in-app updater"; exit 1; }
+          fi
           .venv/bin/python3 tools/macos_build_check.py
 
       - name: Build the disk image
@@ -179,6 +212,12 @@ jobs:
           version=$(.venv/bin/python3 -c "from launcher.version import VERSION; print(VERSION)")
           macapp/make_dmg.sh "macapp/dist/CampusCaptions-$version-AppleSilicon.dmg"
           ls -lh macapp/dist/*.dmg
+
+      - name: Remove the signing keychain
+        # Signing and notarization are done. Nothing after this needs the
+        # Developer ID identity, so nothing after this gets the chance to use it.
+        if: always() && env.NOTARY_KEYCHAIN != ''
+        run: security delete-keychain "$NOTARY_KEYCHAIN"
 
       - name: Build latest.json from the real file
         # An installed copy fetches this from the latest release to learn
@@ -218,7 +257,28 @@ jobs:
           hdiutil detach "$mnt" -quiet
           echo "disk image is good"
 
-      - uses: actions/setup-node@v5
+      - name: Upload the app as a workflow artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: CampusCaptions-macOS-AppleSilicon
+          path: |
+            macapp/dist/*.dmg
+            macapp/dist/latest.json
+          if-no-files-found: error
+
+  # ------------------------------------------------------ Companion module
+  # Its own job: npm install scripts and the build tool are third-party code,
+  # and they never share a machine with the signing identity.
+  companion:
+    name: Companion module package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
 
@@ -229,29 +289,43 @@ jobs:
           cd integrations/companion-module-campus-captions
           npm ci
           npx companion-module-build
-          cp campus-captions-*.tgz ../../macapp/dist/campus-captions-companion.tgz
+          mkdir -p ../../dist
+          cp campus-captions-*.tgz ../../dist/campus-captions-companion.tgz
 
-      - name: Upload the app as a workflow artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: CampusCaptions-macOS-AppleSilicon
-          path: |
-            macapp/dist/*.dmg
-            macapp/dist/campus-captions-companion.tgz
+          name: campus-captions-companion
+          path: dist/campus-captions-companion.tgz
           if-no-files-found: error
+
+  # --------------------------------------------------------------- publish
+  # The only job that can write to the repository. It runs no project or
+  # dependency code and holds no signing secret: it attaches what the jobs
+  # above built.
+  publish:
+    name: Attach to the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [macos, companion]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Attach the app and the manifest to the release
         # Not a prerelease: the app fetches latest.json through
         # releases/latest/, and GitHub points that at the newest release that
         # is not marked prerelease. Every version is tagged -beta regardless.
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: |
-            macapp/dist/*.dmg
-            macapp/dist/latest.json
-            macapp/dist/campus-captions-companion.tgz
+            dist/*.dmg
+            dist/latest.json
+            dist/campus-captions-companion.tgz
           draft: false
           prerelease: false
           fail_on_unmatched_files: true
-

@@ -57,7 +57,10 @@ def clean_text(value: object) -> str:
     """Whatever a backend hands us becomes plain, bounded, single-line text."""
     if not isinstance(value, str):
         return ""
-    out = "".join(ch for ch in value if ch >= " " or ch == "\t")
+    # Lone surrogates (only reachable through a \udXXX JSON escape) cannot be
+    # sent as UTF-8: one would silently stop every viewer socket.
+    out = "".join(ch for ch in value
+                  if (ch >= " " or ch == "\t") and not "\ud800" <= ch <= "\udfff")
     out = " ".join(out.split())
     return out[:MAX_TEXT_CHARS]
 

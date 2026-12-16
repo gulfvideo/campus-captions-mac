@@ -91,6 +91,16 @@ class DiskImageTests(unittest.TestCase):
         self.assertTrue((staged / "Contents" / "MacOS" / "Campus Captions").exists())
         self.assertEqual("99.0.0-beta", up.bundle_version(staged))
 
+    def test_an_update_not_signed_by_the_team_is_refused(self):
+        """The default check names the project's team: an ad-hoc signed app,
+        however valid its signature, is not an update from us."""
+        staging_src = self.root / "src"
+        staging_src.mkdir()
+        make_app(staging_src)
+        with self.assertRaises(up.UpdateError) as caught:
+            up.app_from_disk_image(self.make_dmg(staging_src), self.root / "s")
+        self.assertIn(f"by team {up.TEAM_ID}", str(caught.exception))
+
     def test_the_image_is_detached_afterwards(self):
         """A mount left behind after every check would pile up all service."""
         staging_src = self.root / "src"

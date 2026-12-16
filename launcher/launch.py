@@ -15,12 +15,14 @@ import os
 import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
 import webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# `python launcher/launch.py` puts launcher/ on sys.path, not the repo root;
+# append (not insert) so nothing here can shadow a standard-library module.
+sys.path.append(str(ROOT))
+from launcher import probe  # noqa: E402  pure standard library
 VENV = ROOT / ".venv"
 VENV_PY = VENV / "bin" / "python"
 REQUIREMENTS = ROOT / "requirements.txt"
@@ -77,7 +79,7 @@ def read_env_var(key: str) -> str:
     value = os.environ.get(key, "").strip()
     if value or not ENV_FILE.exists():
         return value
-    for raw in ENV_FILE.read_text(encoding="utf-8").splitlines():
+    for raw in ENV_FILE.read_text(encoding="utf-8").split("\n"):
         line = raw.strip()
         if line.startswith(f"{key}="):
             return line.split("=", 1)[1].strip().strip('"').strip("'")
@@ -93,21 +95,23 @@ def ensure_operator_token() -> str:
     if not token:
         import secrets
         token = secrets.token_urlsafe(24)
-        lines = ENV_FILE.read_text(encoding="utf-8").splitlines() if ENV_FILE.exists() else []
-        lines.append(f"{OPERATOR_TOKEN_KEY}={token}")
-        ENV_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        lines = ENV_FILE.read_text(encoding="utf-8").split("\n") if ENV_FILE.exists() else []
+        lines = [line for line in lines if line.strip()] + [f"{OPERATOR_TOKEN_KEY}={token}"]
+        # Owner-only from the first byte: the relay's own writes keep 0600,
+        # but only if the file never existed looser.
+        fd = os.open(str(ENV_FILE), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
         say("generated an operator token (saved in .env)")
     os.environ[OPERATOR_TOKEN_KEY] = token
     return token
 
 
 def status_json(port: int, token: str, timeout: float) -> dict:
-    """One /api/status snapshot. Operator-only, hence the bearer header."""
-    request = urllib.request.Request(
-        f"http://127.0.0.1:{port}/api/status",
-        headers={"Authorization": f"Bearer {token}"})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return json.load(response)
+    """One /api/status snapshot. Operator-only, hence the bearer header -
+    which probe.status sends only after the listener proves it is our relay."""
+    return probe.status(port, token, timeout)
 
 
 def read_window_mode() -> str:
@@ -234,18 +238,19 @@ def port_owner(port: int) -> str:
     return ""
 
 
-def wait_for_relay(port: int, proc: subprocess.Popen, token: str) -> bool:
-    """Wait for OUR relay. If it exits, stop waiting - do not adopt another."""
+def wait_for_relay(port: int, proc: subprocess.Popen, token: str) -> int | None:
+    """Wait for OUR relay and return the port it actually took: if something
+    grabbed `port` first, the relay falls back to a higher one. Only a relay
+    that proves it holds the token counts. If it exits, stop waiting."""
     deadline = time.time() + RELAY_READY_TIMEOUT
     while time.time() < deadline:
         if proc.poll() is not None:
-            return False                      # our relay died; whatever is on
-        try:                                  # that port is not ours
-            status_json(port, token, timeout=1.5)
-            return True
-        except (urllib.error.URLError, OSError, ValueError):
-            time.sleep(0.4)
-    return False
+            return None                       # our relay died
+        found = find_running_relay(port, token)
+        if found is not None:
+            return found
+        time.sleep(0.4)
+    return None
 
 
 def relay_ip(port: int, token: str) -> str:
@@ -321,14 +326,20 @@ def main() -> int:
     rule("starting")
     procs["relay"] = spawn(python, relay_args(port, fallback), "relay server")
 
-    if not wait_for_relay(port, procs["relay"], token):
+    started = wait_for_relay(port, procs["relay"], token)
+    if started is None:
         say("\nthe relay did not start. its error is above.")
         if procs["relay"].poll() is None:
             procs["relay"].terminate()
         input("\npress Enter to close ")
         return 1
+    if started != port:
+        say(f"port {port} was taken while the relay started; it is on {started}")
+        port = started
+        status_link = f"http://captions.localhost:{port}/status?token={token}"
 
     procs["capture"] = spawn(python, capture_args(port), "capture client")
+    capture_port = port
 
     ip = relay_ip(port, token)
     rule("ready")
@@ -369,11 +380,20 @@ def main() -> int:
                         fallback = True
                         say(f"port {read_port()} is in use; starting the relay on {port}")
                     procs[name] = spawn(python, relay_args(port, fallback), name)
+                    started = wait_for_relay(port, procs[name], token)
+                    if started is not None:
+                        port = started
+                    # A capture client left on the old port would keep
+                    # sending the source token to whatever takes it there.
+                    if (started is not None and started != capture_port
+                            and procs["capture"].poll() is None):
+                        procs["capture"].terminate()   # respawned below, on `port`
                 else:
                     running = find_running_relay(read_port(), token)
                     if running is not None:
                         port = running
                     procs[name] = spawn(python, capture_args(port), name)
+                    capture_port = port
     except KeyboardInterrupt:
         pass
     finally:

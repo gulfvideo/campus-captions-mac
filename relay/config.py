@@ -7,12 +7,14 @@ ignores the rest.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import re
 import secrets
 import socket
 import sys
+import tempfile
 import tomllib
 import urllib.parse
 from dataclasses import dataclass, field
@@ -211,7 +213,7 @@ def load_env_file(path: Path = ENV_FILE) -> int:
     if not path.exists():
         return 0
     loaded = 0
-    for raw in path.read_text(encoding="utf-8").splitlines():
+    for raw in file_lines(path.read_text(encoding="utf-8")):
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
@@ -232,16 +234,52 @@ def load_env_file(path: Path = ENV_FILE) -> int:
 ENV_KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 
 
+# Characters Python's str.splitlines() treats as line breaks beyond the ASCII
+# controls. A value carrying one would come back as two lines of .env or
+# event.toml, so they are refused like a newline.
+UNICODE_LINE_BREAKS = "\x85\u2028\u2029"
+
+
 def has_control_chars(value: str) -> bool:
-    return any(ch < " " or ch == "\x7f" for ch in value)
+    """True for anything that must not go into a one-line setting: ASCII
+    controls, Unicode line separators, and lone surrogates (which cannot be
+    written as UTF-8 at all)."""
+    return any(ch < " " or ch == "\x7f" or ch in UNICODE_LINE_BREAKS
+               or "\ud800" <= ch <= "\udfff" for ch in value)
+
+
+def file_lines(text: str) -> list[str]:
+    """Split a config file on real newlines only. str.splitlines() would also
+    split on U+2028 and friends inside a quoted value."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    return lines
 
 
 def write_private(path: Path, text: str) -> None:
-    """Write a file only its owner can read (0600)."""
+    """Replace `path` with `text`, readable only by its owner (0600).
+
+    Encodes first and writes a temporary file beside it, then renames: a
+    value that cannot be encoded, or a crash mid-write, leaves the old file
+    intact instead of an empty one. The rename also resets the mode of a file
+    that was created looser by something else."""
+    data = text.encode("utf-8")
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(text)
+    # mkstemp: unique even when the relay and capture threads of the packaged
+    # app write .env at the same moment, and created 0600.
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp",
+                                    dir=str(path.parent))
+    tmp = Path(tmp_name)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            tmp.unlink()
+        raise
 
 
 def save_env_var(key: str, value: str, path: Path = ENV_FILE) -> None:
@@ -254,7 +292,7 @@ def save_env_var(key: str, value: str, path: Path = ENV_FILE) -> None:
         raise ValueError(f"refusing to write .env key {key!r}")
     if not isinstance(value, str) or has_control_chars(value):
         raise ValueError(f"refusing to write {key}: value contains control characters")
-    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    lines = file_lines(path.read_text(encoding="utf-8")) if path.exists() else []
     for i, raw in enumerate(lines):
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -469,8 +507,10 @@ def _quote(value: str) -> str:
             out.append("\\\\")
         elif ch == '"':
             out.append('\\"')
-        elif ch < " " or ch == "\x7f":
+        elif ch < " " or ch == "\x7f" or ch in UNICODE_LINE_BREAKS:
             out.append("\\u%04X" % ord(ch))
+        elif "\ud800" <= ch <= "\udfff":
+            out.append("\ufffd")        # not encodable, not a TOML escape
         else:
             out.append(ch)
     return '"' + "".join(out) + '"'
@@ -677,7 +717,7 @@ def save_section(path: Path, header: str, values: dict) -> None:
     save_tunnel_settings each do by hand. New sections should use this.
     """
     text = path.read_text(encoding="utf-8") if path.exists() else ""
-    lines = text.splitlines()
+    lines = file_lines(text)
     wanted = {key: _toml_literal(value) for key, value in values.items()}
 
     start = next((i for i, line in enumerate(lines) if line.strip() == header), None)

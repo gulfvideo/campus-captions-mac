@@ -77,6 +77,7 @@ from .youtube import YouTubeCaptionPusher, urls_from_env, valid_ingestion_url
 # PortAudio (see capture/backends/support.py, and ci.yml on why that matters).
 from capture.backends import support as backend_support
 from launcher import appwindow
+from launcher.probe import proof as relay_proof
 
 HEARTBEAT_SECONDS = 5.0
 STATUS_PUSH_SECONDS = 0.4
@@ -821,6 +822,17 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
         return Response(content=buf.getvalue(), media_type="image/svg+xml",
                         headers=NO_STORE)
 
+    @app.get("/api/hello")
+    async def api_hello(request: Request, nonce: str = "") -> JSONResponse:
+        """Lets the launchers check that this is their relay before they send
+        it the operator token (launcher/probe.py). Proves knowledge of the
+        token without revealing it, bound to the port this server holds."""
+        require_local(request.headers)
+        if not re.fullmatch(r"[0-9a-f]{16,64}", nonce):
+            raise HTTPException(status_code=400, detail="nonce required")
+        return JSONResponse({"proof": relay_proof(cfg.operator_token, nonce, cfg.port)},
+                            headers={"Cache-Control": "no-store"})
+
     @app.get("/api/site")
     async def api_site() -> JSONResponse:
         """Public metadata: what address to advertise, what languages exist.
@@ -1015,12 +1027,22 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
         old one is signed out on its next request."""
         require_operator(request)
         cfg.remote_token = secrets.token_urlsafe(24)
+        # config.load() prefers the environment, and the relay reloads config
+        # when it restarts in-process (a port change): without this the old,
+        # revoked key would come back and the new one would stop working.
+        os.environ["CAPTIONS_REMOTE_TOKEN"] = cfg.remote_token
+        saved = True
         try:
             config_module.save_env_var("CAPTIONS_REMOTE_TOKEN", cfg.remote_token)
         except (OSError, ValueError) as exc:
+            saved = False
             print(f"[relay] new phone remote key is for this run only: {exc}")
         print("[relay] phone remote key reset")
-        return JSONResponse({"ok": True, "remote_url": remote_url()}, headers=NO_STORE)
+        body = {"ok": True, "remote_url": remote_url()}
+        if not saved:
+            body["warning"] = ("The new key could not be saved; the old one "
+                               "works again after Campus Captions restarts.")
+        return JSONResponse(body, headers=NO_STORE)
 
     def remember_audio_device(index: int) -> None:
         """Persist the operator's input choice so the next launch comes up on

@@ -20,13 +20,11 @@ What guarantees the download is the build we meant to ship:
     assets from a githubusercontent.com host after a redirect, so that host
     is allowed too.
   * The size and SHA-256 from the manifest, checked before anything is opened.
-  * If the running app carries a Team ID - that is, once it is signed with a
-    Developer ID certificate rather than ad-hoc - the replacement must carry the
-    same one, checked with codesign. That is the real integrity guarantee, it is
-    enforced by macOS rather than by this file, and it arrives for free with the
-    certificate. While the app is ad-hoc signed there is no such identity to
-    check against, and the manifest is the whole trust root; `TRUST_NOTE` below
-    is what the status page says about that.
+  * The replacement must be signed by this project's Developer ID team
+    (TEAM_ID), checked by codesign against a requirement anchored to Apple's
+    certificate chain. That is the real integrity guarantee, enforced by macOS
+    rather than by this file, and it holds even when the running app is ad-hoc
+    signed: an unsigned or foreign-signed update is refused either way.
 """
 
 from __future__ import annotations
@@ -61,15 +59,20 @@ DEFAULT_MANIFEST_URL = f"https://github.com/{REPO}/releases/latest/download/late
 ALLOWED_HOSTS = ("github.com", "objects.githubusercontent.com",
                  "release-assets.githubusercontent.com")
 
+# Every release is signed with this team's Developer ID (macapp/build.sh,
+# release.yml). Fixed here rather than read from the running app, so a build
+# that cannot report its own team - ad-hoc, or a codesign probe that failed -
+# still checks the update against the real publisher instead of skipping.
+TEAM_ID = "7V4HF8KNDA"
+
 CONNECT_TIMEOUT = 15.0
 MANIFEST_MAX_BYTES = 64 * 1024        # a JSON document, not a payload
 DOWNLOAD_MAX_BYTES = 600 * 1024 * 1024
 CHUNK = 256 * 1024
 
 TRUST_NOTE = (
-    "this build is ad-hoc signed, so an update is trusted on its checksum "
-    "alone and macOS will ask each tester for microphone access again "
-    "afterwards - a Developer ID certificate fixes both"
+    "this build is ad-hoc signed, so macOS will ask for microphone access "
+    "again after updating to a Developer ID build"
 )
 
 
@@ -337,7 +340,7 @@ fi
 """
 
 
-def app_from_disk_image(dmg: Path, staging: Path, expect_team: str | None) -> Path:
+def app_from_disk_image(dmg: Path, staging: Path, expect_team: str | None = TEAM_ID) -> Path:
     """Copy the .app out of a downloaded .dmg, checking it on the way.
 
     The disk image is what the release workflow already builds, so this reads
@@ -356,22 +359,21 @@ def app_from_disk_image(dmg: Path, staging: Path, expect_team: str | None) -> Pa
             raise UpdateError("the downloaded disk image holds no application")
         source = apps[0]
 
-        check = subprocess.run(["codesign", "--verify", "--strict", str(source)],
+        # A designated requirement macOS evaluates itself: the signature must
+        # chain to Apple's root and the leaf certificate must name the team. A
+        # self-signed certificate that merely claims the team identifier fails.
+        requirement = (f'=anchor apple generic and certificate leaf[subject.OU] = "{expect_team}"'
+                       if expect_team else None)
+        command = ["codesign", "--verify", "--strict", "--deep"]
+        if requirement:
+            command += ["-R", requirement]
+        check = subprocess.run(command + [str(source)],
                                capture_output=True, text=True, timeout=120)
         if check.returncode != 0:
             raise UpdateError(
-                f"the downloaded app is not validly signed: "
+                f"the downloaded app is not validly signed"
+                f"{' by team ' + expect_team if expect_team else ''}: "
                 f"{(check.stderr or '').strip()[:200]}")
-
-        # Only meaningful once this project ships with a Developer ID
-        # certificate. Until then the running app has no team to match and this
-        # is skipped - see TRUST_NOTE.
-        if expect_team:
-            found = team_id(source)
-            if found != expect_team:
-                raise UpdateError(
-                    f"the downloaded app is signed by {found or 'nobody'}, "
-                    f"not by {expect_team}")
 
         staging.mkdir(parents=True, exist_ok=True)
         staged = staging / source.name
@@ -530,7 +532,7 @@ class Updater:
                 if sys.platform == "darwin":
                     self.staged = await loop.run_in_executor(
                         None, app_from_disk_image,
-                        self.downloaded, self.staging, self._team)
+                        self.downloaded, self.staging, TEAM_ID)
                     found = bundle_version(self.staged)
                     if found and self.available and found != self.available.version:
                         raise UpdateError(

@@ -15,20 +15,17 @@ capture client at whichever port it got - lives here.
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 import socket
 import subprocess
 import threading
 import time
 import types
-import urllib.error
-import urllib.request
 from collections.abc import Callable
 
 import uvicorn
 
-from launcher import appwindow
+from launcher import appwindow, probe
 from capture import config as capture_config
 from capture.__main__ import CaptureApp
 from relay import config as relay_config
@@ -64,31 +61,22 @@ def port_in_use(port: int) -> bool:
         return probe.connect_ex(("127.0.0.1", port)) == 0
 
 
-def status_request(port: int, token: str) -> urllib.request.Request:
-    """/api/status is operator-only, so every poll carries the token."""
-    return urllib.request.Request(
-        f"http://127.0.0.1:{port}/api/status",
-        headers={"Authorization": f"Bearer {token}"})
-
-
 def existing_session(port: int, token: str) -> dict | None:
-    """Is the thing on this port one of ours, or someone else's server?"""
+    """Is the thing on this port one of ours, or someone else's server?
+    Asked without sending the token (launcher/probe.py)."""
     try:
-        with urllib.request.urlopen(status_request(port, token), timeout=2) as r:
-            data = json.load(r)
-        return data if "session_id" in data and "relay" in data else None
+        return probe.status(port, token)
     except Exception:
         return None
 
 
-def wait_ready(port: int, token: str, deadline: float) -> bool:
+def wait_ready(port: Callable[[], int], token: str, deadline: float) -> bool:
+    """`port` is asked again on every try: the relay thread may still be
+    choosing one, or have fallen back past a port something else holds."""
     while time.time() < deadline:
-        try:
-            with urllib.request.urlopen(status_request(port, token), timeout=1.5) as r:
-                json.load(r)
-                return True
-        except (urllib.error.URLError, OSError, ValueError):
-            time.sleep(0.4)
+        if probe.is_our_relay(port(), token):
+            return True
+        time.sleep(0.4)
     return False
 
 
@@ -107,6 +95,7 @@ class Supervisor:
                  on_state: Callable[[str], None] | None = None):
         self.cfg = cfg
         self.port = cfg.port
+        self.running = False      # True only while our server holds self.port
         self.token = cfg.operator_token
         self.on_state = on_state or (lambda _state: None)
 
@@ -121,7 +110,12 @@ class Supervisor:
 
     def open(self, path: str, signed_in: bool = False) -> str:
         """Open one of this relay's pages the way the operator has asked for
-        - an app window or a browser tab. Returns which it managed."""
+        - an app window or a browser tab. Returns which it managed. A
+        signed-in link carries the token, so it opens only on our own relay."""
+        if signed_in and not (self.running and
+                              probe.is_our_relay(self.port, self.token)):
+            print("[relay] not opening a signed-in page: the relay is not running")
+            return ""
         return appwindow.open_link(
             self.link(path, signed_in=signed_in),
             self.cfg.window_mode, relay_config.DATA_DIR)
@@ -152,6 +146,7 @@ class Supervisor:
                 self.on_state(INACTIVE)
                 return
             self.port = cfg.port
+            self.token = cfg.operator_token
             fastapi_app = create_app(cfg)
             server = _SilentServer(uvicorn.Config(
                 fastapi_app, host=cfg.host, port=cfg.port,
@@ -159,7 +154,10 @@ class Supervisor:
                 ws_max_size=64 * 1024, timeout_graceful_shutdown=5,
             ))
             fastapi_app.state.server = server
+            self.running = True
             server.run()
+            # The port is released now; nothing should send the token to it.
+            self.running = False
             if not getattr(fastapi_app.state, "restart_requested", False):
                 self.on_state(INACTIVE)
                 return
@@ -184,9 +182,9 @@ class Supervisor:
         running."""
         while True:
             try:
-                with urllib.request.urlopen(
-                        status_request(self.port, self.token), timeout=2) as r:
-                    data = json.load(r)
+                if not self.running:
+                    raise OSError("relay not running")
+                data = probe.status(self.port, self.token)
                 source = data.get("source", {})
                 asr = data.get("asr", {})
                 if source.get("error"):
@@ -214,7 +212,7 @@ class Supervisor:
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
         def then_capture() -> None:
-            if not wait_ready(self.port, self.token,
+            if not wait_ready(lambda: self.port, self.token,
                               time.time() + RELAY_READY_TIMEOUT):
                 self.on_state(INACTIVE)
                 return

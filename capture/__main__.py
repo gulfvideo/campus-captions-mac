@@ -21,6 +21,7 @@ from . import config as config_mod
 from . import host as host_mod
 from .backends import create as create_backend
 from .backends import support as backend_support
+from .options import clean_backend_options
 from .relay_client import RelayClient
 
 STATUS_HZ = 4.0
@@ -38,6 +39,7 @@ BACKEND_POLL_SECONDS = 0.25
 WATCHDOG_POLL_SECONDS = 1.0
 AUDIO_RESTART_BASE_COOLDOWN = 3.0
 AUDIO_RESTART_MAX_COOLDOWN = 30.0
+
 
 
 class CaptureApp:
@@ -253,6 +255,7 @@ class CaptureApp:
         close/create/reopen switch_backend does, which is the path that is
         known to preserve the operator's open intent.
         """
+        options = clean_backend_options(options)
         if not options:
             return
         self.cfg.backend_config.update(options)

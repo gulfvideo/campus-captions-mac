@@ -88,3 +88,6 @@ brag-output/
 
 # Transcripts archived by "Next event" when run from source
 transcripts/
+
+# Wrangler CLI cache: holds the Cloudflare account id and name
+.wrangler/

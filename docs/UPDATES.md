@@ -73,8 +73,11 @@ says so next to the Install button. A Developer ID build is identified by its
 team and bundle ID instead, so access survives updates from the first signed
 build onward.
 
-**The checksum is the whole trust root.** Anyone who can publish a release
-can publish a matching manifest. In a Developer ID build, `expect_team` in
-`app_from_disk_image` matches the running app's Team ID, and an update signed
-by anyone else is refused. An installed ad-hoc copy has no team to match, so
-its first update to a signed build is trusted on the checksum alone, as before.
+**The signer is fixed, not read from the running app.** Anyone who can
+publish a release can publish a matching manifest, so the checksum alone
+proves nothing. `app_from_disk_image` therefore runs `codesign --verify
+--strict --deep -R` with a requirement anchored to Apple's certificate chain
+and naming team `TEAM_ID` (`relay/updater.py`). That holds for every installed
+copy, ad-hoc ones included: an update signed by anyone else, or not signed at
+all, is refused. A release built without the signing secrets therefore cannot
+be installed through the updater.

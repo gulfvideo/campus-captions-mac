@@ -17,6 +17,10 @@ Two things that will otherwise cost you ten minutes:
 - **Use the LAN address, not the public tunnel hostname.** The relay
   deliberately refuses control through the tunnel — that domain serves the
   audience only. A tunnel address here will fail with a 404.
+- **Keep the token off the audience Wi-Fi.** The connection is plain HTTP,
+  so with any address other than `127.0.0.1` the operator token crosses the
+  network unencrypted. Run Companion on the Mac itself, or reach it over a
+  wired or staff-only network the audience cannot join.
 - **Companion must be on the same network as the Mac.** If the Mac is on
   DHCP, give it a reserved address, or this connection breaks the next time
   its lease changes.
