@@ -334,9 +334,6 @@ class RelayConfig:
     slides_screen: int = 0
     slides_approved_hosts: tuple[str, ...] = ()
 
-    # [overlay] keys = ["obs:abc123", ...] - one revocable key per browser-source
-    # output. Empty means the wall needs no key (the pre-key behaviour).
-    overlay_keys: dict[str, str] = field(default_factory=dict)
     # [wall] look - the wall's size, colours and position as the query string
     # the tuner used to put in every wall address ("size=7&color=ffd700").
     # Empty means the built-in look. See clean_wall_look.
@@ -435,10 +432,6 @@ def load(path: Path | None = None) -> RelayConfig:
             cfg.slides_screen = slides.get("screen", 0)
             approved = slides.get("approved_hosts", [])
             cfg.slides_approved_hosts = tuple(approved) if isinstance(approved, list) else ()
-
-            keys = (data.get("overlay", {}) or {}).get("keys") or []
-            if isinstance(keys, list):
-                cfg.overlay_keys = parse_overlay_keys(keys)
 
             ui = data.get("ui", {}) or {}
             mode = str(ui.get("window_mode", cfg.window_mode)).strip().lower()
@@ -670,7 +663,7 @@ def _toml_literal(value) -> str:
 
 
 # What a saved wall look may carry. Everything else a wall address can hold
-# is about one screen, not the look (lang, key), or is a tool (text, soak,
+# is about one screen, not the look (lang), or is a tool (text, soak,
 # debug, relay), and stays in the address. Values are not range-checked
 # here: wall.html clamps every one of them, as it always has for addresses.
 WALL_LOOK_PARAMS = ("size", "bottom", "width", "maxchars", "lines", "opacity", "pad",
@@ -685,25 +678,6 @@ def clean_wall_look(look) -> str:
     query = urllib.parse.urlsplit(look).query if "?" in look else look
     pairs = [(k, v[:32]) for k, v in urllib.parse.parse_qsl(query) if k in WALL_LOOK_PARAMS]
     return urllib.parse.urlencode(list(dict(pairs).items()))
-
-
-def parse_overlay_keys(items: list) -> dict[str, str]:
-    """["obs:abc123", "projector:def456"] -> {"obs": "abc123", ...}.
-    Malformed entries are skipped, never fatal - a typo in the config must
-    not take the wall down."""
-    out: dict[str, str] = {}
-    for item in items:
-        if not isinstance(item, str) or ":" not in item:
-            continue
-        name, _, key = item.partition(":")
-        name, key = name.strip(), key.strip()
-        if name and key:
-            out[name] = key
-    return out
-
-
-def format_overlay_keys(keys: dict[str, str]) -> list[str]:
-    return [f"{name}:{key}" for name, key in keys.items()]
 
 
 def save_section(path: Path, header: str, values: dict) -> None:

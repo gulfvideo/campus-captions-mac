@@ -23,7 +23,6 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import secrets
 import subprocess
 import sys
 import urllib.parse
@@ -54,9 +53,9 @@ RATES = {"29.97": (30000, 1001), "30": (30, 1), "59.94": (60000, 1001), "60": (6
 MIN_SIDE, MAX_SIDE = 64, 7680
 DEFAULTS = {"enabled": False, "key": "alpha", "width": 1920, "height": 1080,
             "fps": "29.97", "url": ""}
-# Wall parameters that must not come from a pasted URL: the output key is the
-# helper's own, `relay` points the page at another server, `debug` paints a
-# diagnostics box into the feed.
+# Wall parameters that must not come from a pasted URL: `relay` points the
+# page at another server, `debug` paints a diagnostics box into the feed, and
+# `key` is a leftover from when walls had output keys.
 DROPPED_PARAMS = ("key", "relay", "debug")
 
 
@@ -87,15 +86,15 @@ def clean(raw: dict) -> dict:
     return out
 
 
-def wall_url(port: int, pasted: str, key: str) -> str:
+def wall_url(port: int, pasted: str) -> str:
     """The page the helper loads. Only the query string of what was pasted
     survives: the host is always this relay on loopback, whatever the pasted
     URL said, so a pasted link can never point the feed at another site."""
     query = urllib.parse.urlsplit(pasted).query if "?" in pasted else pasted
     pairs = [(k, v) for k, v in urllib.parse.parse_qsl(query, keep_blank_values=True)
              if k not in DROPPED_PARAMS]
-    return (f"http://127.0.0.1:{port}/wall?"
-            + urllib.parse.urlencode(pairs + [("key", key)]))
+    query = urllib.parse.urlencode(pairs)
+    return f"http://127.0.0.1:{port}/wall" + (f"?{query}" if query else "")
 
 
 def _ensure_built() -> str | None:
@@ -130,9 +129,6 @@ class NdiOutput:
             print(f"[ndi] ignoring [ndi] in the config file: {exc}")
             self.settings = dict(DEFAULTS)
         self.port = port
-        # The helper's own wall key, so NDI keeps working when the operator
-        # turns on wall output keys. Never leaves this process and its child.
-        self.wall_key = secrets.token_urlsafe(12)
         self.running = False
         self.receivers = False
         self.error: str | None = None
@@ -142,7 +138,7 @@ class NdiOutput:
     def _config(self) -> str:
         s = self.settings
         n, d = RATES[s["fps"]]
-        return json.dumps({"url": wall_url(self.port, s["url"], self.wall_key),
+        return json.dumps({"url": wall_url(self.port, s["url"]),
                            "width": s["width"], "height": s["height"],
                            "fps_n": n, "fps_d": d, "key": s["key"]})
 

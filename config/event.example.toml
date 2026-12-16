@@ -58,12 +58,6 @@ disclaimer = ""           # e.g. "Captions are auto-generated and may not be 100
 [wall]
 look = ""                   # "" = never saved: each wall uses its own address
 
-# Wall output keys (OBS, vMix, ProPresenter Web Fill). Managed from the
-# Settings page (Outputs -> Wall output keys). While any key exists, a wall without a valid ?key= is
-# refused, so revoking a key switches that output off. Empty = no key needed.
-[overlay]
-keys = []                   # e.g. ["obs:abc123", "projector:def456"]
-
 # --- stage 3, not read by the relay ---------------------------------------
 
 [capture]

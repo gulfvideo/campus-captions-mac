@@ -168,7 +168,6 @@
 
   #live-adjust > summary { cursor: pointer; width: fit-content; }
   #live-adjust[open] > summary { margin-bottom: 8px; }
-  .wall-note { font-size: 13px; color: var(--text-2); }
 </style>
 </head>
 <body>
@@ -494,7 +493,6 @@
       <div class="what">
         <b>Wall view &mdash; ProPresenter, OBS, a projector</b>
         <code id="url-wall">&mdash;</code>
-        <span class="wall-note" id="wall-note" hidden></span>
       </div>
       <button class="pill" type="button" data-copy="url-wall">Copy</button>
       <a class="pill" id="open-wall" href="/wall" target="_blank" rel="noopener">Open</a>
@@ -537,7 +535,7 @@
         <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg>
       </a>
       <a class="list-row" href="/settings#outputs">
-        <span class="label">Wall keys, NDI and YouTube</span>
+        <span class="label">NDI and YouTube</span>
         <span class="value">Settings &rarr; Outputs</span>
         <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg>
       </a>
@@ -936,21 +934,11 @@
     first.then(function () { eventPost({ state: state }, LABEL[state]); });
   }
 
-  // The addresses to hand out. While wall output keys exist a plain /wall is
-  // refused, so the address shown is one that works: the first key's.
+  // The addresses to hand out.
   function renderAddresses(s) {
     if (!s.relay) return;
     var base = 'http://' + s.relay.ip + ':' + s.relay.port;
-    var keys = s.overlay_keys || [];
-    var wall = keys.length ? keys[0].url : base + '/wall';
-    $('url-wall').textContent = wall;
-    $('open-wall').href = keys.length ? '/wall?key=' + encodeURIComponent(keys[0].key) : '/wall';
-    $('wall-note').hidden = !keys.length;
-    $('wall-note').textContent = keys.length
-      ? 'This is the “' + keys[0].name + '” output’s address. '
-        + (keys.length > 1 ? 'The other ' + (keys.length - 1) + ' are' : 'Keys are')
-        + ' under Settings → Outputs.'
-      : '';
+    $('url-wall').textContent = base + '/wall';
     // The phone link is what gets handed out; prefer the https tunnel
     // address when there is one, like the QR code does.
     var host = s.public_hostname || s.relay.public_hostname;

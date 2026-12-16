@@ -184,12 +184,11 @@
       before: openTab('#tab-audience')
     },
     {
-      page: '/settings', chapter: 'Settings', target: '#panel-keys',
+      page: '/settings', chapter: 'Settings', target: '#panel-ndi',
       title: 'The other outputs',
-      body: 'Keys that let one wall address be switched off without ' +
-            'touching the rest, the NDI output for a video switcher, and ' +
-            'live captions for a YouTube broadcast. NDI and YouTube each ' +
-            'have a switch and stay off until you turn them on.',
+      body: 'The NDI output for a video switcher, and live captions for ' +
+            'a YouTube broadcast. Each has a switch and stays off until ' +
+            'you turn it on.',
       before: openTab('#tab-outputs')
     },
     {

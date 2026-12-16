@@ -1,4 +1,4 @@
-"""relay/config.py: the generic in-place TOML section writer and the overlay
+"""relay/config.py: the generic in-place TOML section writer and the
 key format. Standard library only; writes to a temporary directory."""
 
 from __future__ import annotations
@@ -88,8 +88,8 @@ class SaveSectionTests(unittest.TestCase):
                 config._toml_literal(bad)
 
     def test_lists_and_quoting(self):
-        config.save_section(self.path, "[overlay]", {"keys": ["obs:ab\"c", "lobby:xyz"]})
-        self.assertEqual(self.read()["overlay"]["keys"], ["obs:ab\"c", "lobby:xyz"])
+        config.save_section(self.path, "[slides]", {"approved_hosts": ["a\"b", "10.0.0.5"]})
+        self.assertEqual(self.read()["slides"]["approved_hosts"], ["a\"b", "10.0.0.5"])
 
 
 class SetupCompleteTests(unittest.TestCase):
@@ -168,18 +168,6 @@ class WindowModeTests(unittest.TestCase):
     def test_an_unreadable_value_falls_back_rather_than_failing(self):
         self.path.write_text('[ui]\nwindow_mode = "nonsense"\n', encoding="utf-8")
         self.assertEqual(config.load(self.path).window_mode, "app")
-
-
-class OverlayKeyTests(unittest.TestCase):
-    def test_round_trip(self):
-        keys = {"obs": "abc123", "lobby": "def456"}
-        formatted = config.format_overlay_keys(keys)
-        self.assertEqual(formatted, ["obs:abc123", "lobby:def456"])
-        self.assertEqual(config.parse_overlay_keys(formatted), keys)
-
-    def test_malformed_entries_are_skipped(self):
-        parsed = config.parse_overlay_keys(["good:key", "nocolon", ":nokey", "noname:", 42, None])
-        self.assertEqual(parsed, {"good": "key"})
 
 
 if __name__ == "__main__":

@@ -22,10 +22,10 @@ class NdiTests(unittest.TestCase):
                 ndi.clean(bad)
 
     def test_wall_url_keeps_only_the_look(self):
-        url = ndi.wall_url(8123, "https://evil.example/wall?size=7&key=theirs&relay=x&debug=1&bar=%23112233", "mine")
-        self.assertEqual(url, "http://127.0.0.1:8123/wall?size=7&bar=%23112233&key=mine")
-        self.assertEqual(ndi.wall_url(8000, "", "k"), "http://127.0.0.1:8000/wall?key=k")
-        self.assertEqual(ndi.wall_url(8000, "size=9", "k"), "http://127.0.0.1:8000/wall?size=9&key=k")
+        url = ndi.wall_url(8123, "https://evil.example/wall?size=7&key=theirs&relay=x&debug=1&bar=%23112233")
+        self.assertEqual(url, "http://127.0.0.1:8123/wall?size=7&bar=%23112233")
+        self.assertEqual(ndi.wall_url(8000, ""), "http://127.0.0.1:8000/wall")
+        self.assertEqual(ndi.wall_url(8000, "size=9"), "http://127.0.0.1:8000/wall?size=9")
 
     def test_no_runtime_starts_nothing(self):
         out = ndi.NdiOutput({"enabled": True, "width": "broken"}, 8000)

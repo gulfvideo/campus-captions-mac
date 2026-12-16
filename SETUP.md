@@ -717,9 +717,8 @@ you can check the worst case.
 The tuner also saves named presets — `Chapel`, `Auditorium` — in that browser,
 so you can flip between venues. Loading one changes the wall straight away.
 
-The wall address itself stays short — `http://<relay-ip>:8000/wall`, plus an
-output key if you use them — and never needs pasting again when the look
-changes. The look is kept in `event.toml` under `[wall]`. Because a change
+The wall address itself stays short — `http://<relay-ip>:8000/wall` — and
+never needs pasting again when the look changes. The look is kept in `event.toml` under `[wall]`. Because a change
 reaches the live wall at once, tune before the event rather than during it.
 
 **The manual way.** Use `?text=` to put sample text on the wall so you can size
@@ -804,8 +803,7 @@ third.
 
 The same wall URL works as a transparent overlay in OBS and vMix.
 
-**OBS:** Sources → **+** → **Browser**. URL: the wall URL (with its output key,
-see below). Width **1920**, Height **1080** (match your canvas). FPS 30. Leave
+**OBS:** Sources → **+** → **Browser**. URL: the wall URL. Width **1920**, Height **1080** (match your canvas). FPS 30. Leave
 *Custom CSS* as OBS's default (it sets a transparent body). Untick *Shutdown
 source when not visible* and *Refresh browser when scene becomes active* - the
 page reconnects on its own and a refresh would lose the current line. Put the
@@ -814,12 +812,8 @@ source above the camera layer.
 **vMix:** Add Input → **Web Browser**. URL as above, width 1920, height
 1080. Use it as an overlay channel or place it in a layer above the camera.
 
-**Output keys.** Settings page → **Outputs → Wall output keys**: create one key per
-output (`obs`, `lobby`, `projector`). Each gets its own URL, which the
-tuner also shows. Once any key exists, a wall URL without one is refused, so
-an old scene left in OBS or a forgotten prop can be switched off by
-**Revoke**, without editing every URL. With no keys, the plain wall URL works
-for everyone, as before. Phones are never affected.
+An address that ends in `?key=…`, from when each output had its own key, still
+works: the key is ignored.
 
 ---
 

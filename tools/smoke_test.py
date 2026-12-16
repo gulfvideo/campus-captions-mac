@@ -347,16 +347,6 @@ try:
     check("  without auth -> 401", st == 401, f"{st}")
     http("POST", "/api/wall-look", body={"look": ""}, headers=bearer)
 
-    # --- wall output keys -------------------------------------------------------
-    st, h, b = http("POST", "/api/overlay-keys", body={"create": "obs"}, headers=bearer)
-    keys = json.loads(b).get("keys", []) if st == 200 else []
-    check("POST /api/overlay-keys create -> 200 with a URL carrying the key", st == 200 and len(keys) == 1 and keys[0]["name"] == "obs" and ("?key=" + keys[0]["key"]) in keys[0]["url"], f"{st} {b[:160]}")
-    st, h, b = http("POST", "/api/overlay-keys", body={"create": "bad/name"}, headers=bearer)
-    check("  bad key name -> 400", st == 400, f"{st}")
-    st, h, b = http("POST", "/api/overlay-keys", body={"revoke": "nope"}, headers=bearer)
-    check("  revoking an unknown key -> 404", st == 404, f"{st}")
-    OBS_KEY = keys[0]["key"] if keys else ""
-
     # --- preflight ------------------------------------------------------------------
     st, h, b = http("POST", "/api/preflight", body={})
     check("POST /api/preflight without auth -> 401", st == 401, f"{st}")
@@ -413,39 +403,10 @@ try:
         check("WS /ws/status with cookie but foreign Origin rejected", r[0] == "rejected", str(r))
         r = await try_ws("/ws/status", additional_headers={"Cookie": f"captions_operator={OPTOK}"}, origin=f"http://127.0.0.1:{PORT}")
         check("WS /ws/status with cookie and own Origin -> snapshot", r[0] == "open" and r[1] and "session_id" in r[1], str(r)[:120])
-        # wall output keys gate the wall only; a refused wall is accepted then closed 4403
-        async def close_code(path):
-            try:
-                async with websockets.connect(f"ws://127.0.0.1:{PORT}{path}", open_timeout=5) as ws:
-                    try:
-                        first = await asyncio.wait_for(ws.recv(), timeout=3)
-                        return "open", first
-                    except websockets.exceptions.ConnectionClosed as e:
-                        return "closed", e.rcvd.code if e.rcvd else None
-            except Exception as e:
-                return "error", repr(e)
-        r = await close_code("/ws/viewer?role=wall")
-        check("WS wall without a key while keys exist -> closed 4403", r == ("closed", 4403), str(r))
-        r = await close_code("/ws/viewer?role=wall&key=wrong")
-        check("WS wall with an unknown key -> closed 4403", r == ("closed", 4403), str(r))
-        r = await close_code(f"/ws/viewer?role=wall&key={OBS_KEY}")
-        check("WS wall with the obs key -> hello", r[0] == "open" and '"hello"' in (r[1] or ""), str(r)[:100])
-        r = await close_code("/ws/viewer?role=phone")
-        check("WS phone needs no key", r[0] == "open" and '"hello"' in (r[1] or ""), str(r)[:100])
-        async with websockets.connect(f"ws://127.0.0.1:{PORT}/ws/viewer?role=wall&key={OBS_KEY}") as ws:
-            await ws.recv()   # hello
-            http("POST", "/api/overlay-keys", body={"revoke": "obs"}, headers=bearer)
-            try:
-                while True:
-                    await asyncio.wait_for(ws.recv(), timeout=3)
-                revoked = None
-            except websockets.exceptions.ConnectionClosed as e:
-                revoked = e.rcvd.code if e.rcvd else None
-            except asyncio.TimeoutError:
-                revoked = "still open"
-        check("  revoking the key closes the live wall with 4403", revoked == 4403, str(revoked))
-        r = await close_code("/ws/viewer?role=wall")
-        check("  with no keys left the plain wall connects again", r[0] == "open" and '"hello"' in (r[1] or ""), str(r)[:100])
+        # a wall address left over from when walls had output keys still connects
+        async with websockets.connect(f"ws://127.0.0.1:{PORT}/ws/viewer?role=wall&key=old-key", open_timeout=5) as ws:
+            first = await asyncio.wait_for(ws.recv(), timeout=3)
+        check("WS wall with a leftover ?key= -> hello", '"hello"' in first, first[:100])
         # oversized frames and chatty viewers are closed, not parsed
         async with websockets.connect(f"ws://127.0.0.1:{PORT}/ws/source", additional_headers={"Authorization": f"Bearer {SRCTOK}"}, max_size=None) as ws:
             await ws.send(json.dumps({"type": "final", "text": "y" * 70000}))

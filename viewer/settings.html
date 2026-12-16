@@ -271,20 +271,6 @@
   }
   .chip-x:hover { background: var(--bad); color: #fff; }
 
-  /* ---- output key rows -------------------------------------------------- */
-  .key-row {
-    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    padding: 12px 0; border-top: 0.5px solid var(--divider);
-  }
-  .key-row:first-child { border-top: 0; }
-  .key-name { font-weight: 500; min-width: 90px; }
-  .key-url {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 13px; color: var(--text-2);
-    word-break: break-all; flex: 1 1 320px;
-  }
-  .key-row button { font-size: 13px; }
-
   .file-label { display: inline-flex; }
   .file-label:focus-within { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
   .visually-hidden {
@@ -650,32 +636,6 @@
   ProPresenter, OBS or a projector&rsquo;s browser opens; its look is set in the
   <a href="/tune">wall tuner</a> and every wall follows it. NDI and YouTube each have a
   switch and are off until you turn them on.</p>
-
-<section class="panel" id="panel-keys">
-  <div class="panel-head"><h2>Wall output keys</h2>
-    <span class="badge" id="keys-badge">&mdash;</span>
-  </div>
-  <div class="panel-body" id="keys-body">
-      <div class="disclosure-sub">One wall address per output &mdash; OBS, vMix, a ProPresenter
-        Web Fill &mdash; so one can be switched off without touching the others. Creating or
-        revoking a key takes effect straight away.</div>
-      <div id="keys-list" style="flex:1 1 100%"></div>
-      <div class="fieldgrid three">
-        <div class="field">
-          <label for="key-name">Name for a new key</label>
-          <input id="key-name" type="text" autocomplete="off" spellcheck="false" maxlength="32"
-                 placeholder="e.g. obs or projector">
-        </div>
-        <div class="field end"><button id="btn-key-create" type="button">Create key</button></div>
-      </div>
-      <div class="disclosure-sub help">
-        While any key exists, a wall address without a valid <code>?key=</code> is refused, so
-        revoking a key blanks that output without editing every scene and prop. With no keys,
-        the plain wall address works for everyone. The tuner shows the address with the key
-        included. Phones are never affected.
-      </div>
-    </div>
-</section>
 
 <section class="panel" id="panel-ndi">
   <div class="panel-head"><h2>NDI&reg; output</h2>
@@ -1768,63 +1728,6 @@
     })['catch'](function (e) { fail('ndi', e.message); });
   }
 
-  // ---- wall output keys -------------------------------------------------
-
-  function renderOverlayKeys(keys) {
-    keys = keys || [];
-    $('keys-badge').textContent = keys.length
-      ? keys.length + ' key' + (keys.length === 1 ? '' : 's') + ' — a wall needs one'
-      : 'None — any wall address works';
-    var list = $('keys-list');
-    var signature = JSON.stringify(keys);
-    if (list.dataset.signature === signature) return;    // do not rebuild under a focused button
-    list.dataset.signature = signature;
-    list.textContent = '';
-    keys.forEach(function (k) {
-      var row = document.createElement('div');
-      row.className = 'key-row';
-      var name = document.createElement('span');
-      name.className = 'key-name';
-      name.textContent = k.name;
-      var url = document.createElement('code');
-      url.className = 'key-url';
-      url.textContent = k.url;
-      var copy = document.createElement('button');
-      copy.type = 'button';
-      copy.textContent = 'Copy address';
-      copy.setAttribute('aria-label', 'Copy the ' + k.name + ' wall address');
-      copy.onclick = function () {
-        var done = function () { toast('Copied the ' + k.name + ' wall address'); };
-        if (navigator.clipboard && window.isSecureContext) {
-          navigator.clipboard.writeText(k.url).then(done)['catch'](function () {
-            window.getSelection().selectAllChildren(url); toast('Select and copy the address');
-          });
-        } else {
-          window.getSelection().selectAllChildren(url);
-          try { document.execCommand('copy'); done(); } catch (e) { toast('Select and copy the address'); }
-        }
-      };
-      var revoke = document.createElement('button');
-      revoke.type = 'button';
-      revoke.className = 'stop';
-      revoke.textContent = 'Revoke';
-      revoke.setAttribute('aria-label', 'Revoke the ' + k.name + ' key');
-      revoke.onclick = function () {
-        if (!confirm('Revoke the "' + k.name + '" key? Any wall using it goes blank now.')) return;
-        keysRequest({ revoke: k.name }, 'Revoked ' + k.name);
-      };
-      row.appendChild(name); row.appendChild(url); row.appendChild(copy); row.appendChild(revoke);
-      list.appendChild(row);
-    });
-  }
-
-  function keysRequest(body, label) {
-    postJSON('/api/overlay-keys', body).then(function (out) {
-      renderOverlayKeys(out.keys);
-      toast(label);
-    })['catch'](function (e) { toast('Output keys — ' + e.message); });
-  }
-
   function render(s) {
     $('all-settings').disabled = false;
     renderNetwork(s.relay);
@@ -1838,7 +1741,6 @@
     renderKeywords(s.source || {});
     renderSlides(s.slide_settings);
     renderNdi(s.ndi);
-    renderOverlayKeys(s.overlay_keys);
     $('meta').textContent = 'session ' + s.session_id + '  ·  up ' + Math.round(s.uptime / 60) + 'm';
   }
 
@@ -2166,14 +2068,6 @@
     $('tunnel-token').addEventListener('input', function () { restorePlaceholder('tunnel-token'); });
     wireShow('btn-youtube-show', 'youtube-url');
     wireShow('btn-tunnel-show', 'tunnel-token');
-
-    $('btn-key-create').onclick = function () {
-      var name = $('key-name').value.trim();
-      if (!name) { toast('Name the output first, for example obs'); $('key-name').focus(); return; }
-      $('key-name').value = '';
-      keysRequest({ create: name }, 'Created a key for ' + name);
-    };
-    $('key-name').onkeydown = function (e) { if (e.key === 'Enter') $('btn-key-create').onclick(); };
 
     $('event-image').onchange = function () {
       uploadEventImage(this.files && this.files[0], '/api/event/image', 'Background image');

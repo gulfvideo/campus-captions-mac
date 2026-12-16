@@ -40,7 +40,7 @@ English translated on the fly. It changes nothing else.
 HTTP: `GET /wall`, `GET /phone`, `GET /status`, `GET /qr`, `GET /api/status`,
 `GET /api/site`, `GET /api/qr.svg`, `GET /api/transcript.{srt,vtt,txt,json,csv}`,
 `POST /api/control`, `POST /api/youtube-captions`, `POST /api/translation`,
-`POST /api/tunnel`, `POST /api/wall-look`, `POST /api/overlay-keys`.
+`POST /api/tunnel`, `POST /api/wall-look`.
 
 ---
 
@@ -609,24 +609,6 @@ and, when it changes, as
 A wall applies it at once. The saved look wins over look settings in a wall's
 own address; while it is empty (never saved) the address is used as before.
 Phones ignore the message.
-
-## Wall output keys
-
-```
-POST /api/overlay-keys    {"create": "obs"}
-  ->  200 {"ok": true, "keys": [{"name": "obs", "key": "3UGo3AhKI0CU",
-                                 "url": "http://192.168.8.169:8000/wall?key=3UGo3AhKI0CU"}]}
-POST /api/overlay-keys    {"revoke": "obs"}
-  ->  200 {"ok": true, "keys": []}
-  ->  404 if no key has that name; 400 on a bad name
-```
-
-The list also appears as `overlay_keys` in every status snapshot. Keys are
-saved into `[overlay] keys` in event.toml as `"name:key"` strings. While the
-relay has any keys, `WS /ws/viewer?role=wall` without a valid `key` is
-accepted and immediately closed with code `4403`; revoking a key closes the
-live sockets that used it with the same code. With no keys, `key` is
-ignored. Phones never need one.
 
 ## Pushing captions to YouTube Live
 

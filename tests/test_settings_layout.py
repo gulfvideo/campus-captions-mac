@@ -44,7 +44,7 @@ SETTINGS_BY_TAB = {
     "audience": ["event-disclaimer", "event-logo-alt", "event-image", "event-logo",
                  "lang-grid", "slides-enabled", "slides-where", "slides-host",
                  "slides-port", "slides-screen"],
-    "outputs": ["key-name", "ndi-enabled", "ndi-key", "ndi-fps",
+    "outputs": ["ndi-enabled", "ndi-key", "ndi-fps",
                 "ndi-size", "ndi-width", "ndi-height", "btn-ndi-update",
                 "youtube-enabled", "youtube-url"],
     "system": ["window-app", "window-browser", "relay-port", "tunnel-enabled",
@@ -118,7 +118,7 @@ class StructureTests(unittest.TestCase):
         # written from two panels that then disagree about it.
         js = script_of(SETTINGS)
         for path in ("/api/relay", "/api/translation", "/api/backend-options",
-                     "/api/event", "/api/overlay-keys"):
+                     "/api/event"):
             self.assertEqual(js.count("postJSON('" + path + "'"), 1, path)
 
     def test_old_links_still_land_somewhere(self):
@@ -176,7 +176,7 @@ class DesignSystemTests(unittest.TestCase):
 
     def test_ndi_fields_stay_a_draft_and_the_attribution_stays_visible(self):
         js = script_of(SETTINGS)
-        update = js[js.index("function updateNdi"):js.index("// ---- wall output keys")]
+        update = js[js.index("function updateNdi"):js.index("  function render(s) {")]
         self.assertNotIn("enabled", update)          # Update output never switches it
         self.assertIn('id="btn-ndi-update" type="button">Update output<', SETTINGS)
         legal = re.search(r'<div class="([^"]*)" id="ndi-legal">(.*?)</div>', SETTINGS, re.DOTALL)
@@ -197,7 +197,7 @@ class AccessibilityTests(unittest.TestCase):
     def test_panels_have_real_headings(self):
         panels = re.findall(r'<section class="panel" id="([a-z-]+)">(.*?)</section>',
                             SETTINGS, re.DOTALL)
-        self.assertGreaterEqual(len(panels), 15)
+        self.assertGreaterEqual(len(panels), 14)
         for name, body in panels:
             self.assertEqual(len(re.findall(r"<h2\b", body)), 1, name)
         self.assertEqual(SETTINGS.count("<h1"), 1)
@@ -223,11 +223,6 @@ class StatusPageTests(unittest.TestCase):
         js = script_of(STATUS)
         self.assertIn("placeChecklist(open);", js)
         self.assertIn("placeChecklist(false);", js)
-
-    def test_the_wall_address_shown_is_one_that_works(self):
-        # While output keys exist a keyless wall is refused.
-        js = script_of(STATUS)
-        self.assertIn("keys.length ? keys[0].url : base + '/wall'", js)
 
     def test_both_pages_call_the_engine_the_same_thing(self):
         # "Caption engine" on the console, in Settings and in the wizard.
@@ -312,15 +307,20 @@ class RememberedTests(unittest.TestCase):
         self.assertEqual(self.saved()["wall"]["look"], "size=9&color=ffd700")
         with self.client.websocket_connect("/ws/viewer?role=wall") as wall:
             self.assertEqual(wall.receive_json()["look"], "size=9&color=ffd700")
+        # An address from when walls had output keys still connects.
+        with self.client.websocket_connect("/ws/viewer?role=wall&key=old") as wall:
+            self.assertEqual(wall.receive_json()["type"], "hello")
         self.assertEqual(config_module.load(self.path).wall_look, "size=9&color=ffd700")
         self.assertEqual(self.client.post("/api/wall-look", json={"look": 5}).status_code, 400)
         self.assertEqual(app.state.hub.wall_look, "size=9&color=ffd700")
 
-    def test_an_old_propresenter_section_is_ignored_not_an_error(self):
+    def test_removed_sections_in_an_old_file_are_ignored_not_an_error(self):
         self.path.write_text(self.path.read_text(encoding="utf-8")
-                             + '\n[propresenter]\nhost = "10.0.0.5"\nstart_enabled = true\n',
-                             encoding="utf-8")
+                             + '\n[propresenter]\nhost = "10.0.0.5"\nstart_enabled = true\n'
+                             + '\n[overlay]\nkeys = ["obs:abc123"]\n', encoding="utf-8")
         config_module.load(self.path)
+        with self.client.websocket_connect("/ws/viewer?role=wall") as wall:
+            self.assertEqual(wall.receive_json()["type"], "hello")
 
     def test_saving_one_thing_leaves_the_rest_of_the_file_alone(self):
         self.control(action="select_backend", backend="apple_speech")

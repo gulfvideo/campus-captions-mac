@@ -282,10 +282,6 @@
     <select id="lang" title="Which caption stream this wall shows">
       <option value="">Room language</option>
     </select>
-    <label for="okey">Output key</label>
-    <select id="okey" title="Which output this address belongs to - keys are made and revoked under Settings, Outputs">
-      <option value="">None</option>
-    </select>
   </div>
   <p class="note" id="url-help" hidden>Paste this once into the Prop's web fill, the OBS
     browser source or the projector's browser. The look is not in the address: it is saved
@@ -503,7 +499,6 @@
     out.color = COLORS.color;
     out.bar = COLORS.bar;
     out.lang = '';                 // '' = the room's language, left out of the URL
-    out.key = '';                  // '' = no output key (only valid while none exist)
     out.align = ALIGN_DEFAULT;
     out.font = FONT_DEFAULT;
     out.reveal = REVEAL_DEFAULT;
@@ -560,7 +555,7 @@
     if (q.get('reveal') === 'line') base.reveal = 'line';
     base.welcome = q.get('welcome') === '1';
     base.nostatus = q.get('nostatus') === '1';
-    base.lang = state.lang; base.key = state.key;      // about this address, not the look
+    base.lang = state.lang;                            // about this address, not the look
     state = base;
   }
   function restore() {
@@ -594,17 +589,14 @@
     return parts.join('&');
   }
 
-  // Only what is about this one screen: its language and its output key.
+  // Only what is about this one screen: its language.
   function finalUrl() {
-    var parts = [];
-    if (state.lang) parts.push('lang=' + encodeURIComponent(state.lang));
-    if (state.key) parts.push('key=' + encodeURIComponent(state.key));
-    return relayBase + '/wall' + (parts.length ? '?' + parts.join('&') : '');
+    return relayBase + '/wall' + (state.lang ? '?lang=' + encodeURIComponent(state.lang) : '');
   }
 
   // What the operator last put on the clipboard. The address changes only
-  // with the language or the output key; if either changes after copying,
-  // say so. null = nothing copied yet.
+  // with the language; if that changes after copying, say so. null = nothing
+  // copied yet.
   var copiedUrl = null;
 
   function markCopyState() {
@@ -618,7 +610,7 @@
     } else if (copiedUrl !== urlBox.value) {
       button.className = 'primary stale';
       hint.className = 'stale';
-      hint.textContent = 'The language or output key changed since copying — copy again '
+      hint.textContent = 'The language changed since copying — copy again '
         + 'and paste the new address into the Prop.';
     } else {
       button.className = 'primary';
@@ -706,27 +698,11 @@
     $('color').value = state.color;
     $('bar').value = state.bar;
     $('lang').value = state.lang || '';
-    $('okey').value = state.key || '';
     $('align').value = state.align;
     $('font').value = state.font;
     $('reveal').value = state.reveal;
     $('welcome').checked = !!state.welcome;
     $('nostatus').checked = !!state.nostatus;
-  }
-
-  // Output keys are created and revoked on the Settings page. This offers
-  // only the ones that exist, so a URL is never built with a revoked key.
-  function loadOutputKeys(keys) {
-    var sel = $('okey');
-    keys = keys || [];
-    sel.innerHTML = '';
-    sel.appendChild(new Option(keys.length ? 'None (refused while keys exist)' : 'None', ''));
-    keys.forEach(function (k) { sel.appendChild(new Option(k.name, k.key)); });
-    var valid = keys.some(function (k) { return k.key === state.key; });
-    if (state.key && !valid) { state.key = ''; save(); }
-    if (!state.key && keys.length) { state.key = keys[0].key; save(); }
-    sel.value = state.key || '';
-    urlBox.value = finalUrl();
   }
 
   // ---- presets ---------------------------------------------------------
@@ -777,9 +753,6 @@
 
     $('lang').addEventListener('change', function () {
       state.lang = this.value; save(); rebuild();
-    });
-    $('okey').addEventListener('change', function () {
-      state.key = this.value; save(); rebuild();
     });
     ['color', 'bar'].forEach(function (key) {
       $(key).addEventListener('input', function () {
@@ -861,8 +834,8 @@
     $('reset').addEventListener('click', function () {
       if (!confirm('Reset every slider, colour and option to its default? '
                    + 'Every wall on screen changes with it.')) return;
-      var keep = { lang: state.lang, key: state.key };
-      state = defaults(); state.lang = keep.lang; state.key = keep.key;
+      var lang = state.lang;
+      state = defaults(); state.lang = lang;
       syncControls(); save(true); rebuild();     // true: save even if nothing moved
       toast('Back to defaults');
     });
@@ -883,7 +856,7 @@
       if (!values) return;
       var base = defaults(), k;
       for (k in base) if (values[k] !== undefined) base[k] = values[k];
-      base.lang = state.lang; base.key = state.key;     // a preset is a look, not an address
+      base.lang = state.lang;                           // a preset is a look, not an address
       state = base; syncControls(); save(true); rebuild();
       toast('Loaded "' + name + '"');
     });
@@ -927,7 +900,6 @@
         relayBase = 'http://' + s.relay.ip + ':' + s.relay.port;
         urlBox.value = finalUrl();
       }
-      if (s) loadOutputKeys(s.overlay_keys);
       if (!s || typeof s.wall_look !== 'string') throw new Error('no look');
       if (s.wall_look) {
         adoptLook(s.wall_look);

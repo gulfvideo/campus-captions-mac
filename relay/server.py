@@ -102,9 +102,6 @@ SAFE_PAGE_NAME = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 # A DNS hostname and nothing else: what `public_hostname` is compared against
 # on every request, so it must never be able to carry anything surprising into
 # event.toml or the Host check.
-# Queued to a viewer's outbox to make pump() close its socket with 4403 -
-# used when the wall output key it connected with is revoked.
-CLOSE_SENTINEL = "__close_4403__"
 
 SAFE_HOSTNAME = re.compile(
     r"^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$")
@@ -325,10 +322,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
     setup_state = {"completed": cfg.setup_completed,
                    "tour": cfg.tour_completed}
 
-    def overlay_key_list() -> list[dict]:
-        base = cfg.base_url(local_ip())
-        return [{"name": name, "key": key, "url": f"{base}/wall?key={key}"}
-                for name, key in cfg.overlay_keys.items()]
     tunnel = tunnel_module.CloudflareTunnel(token=os.environ.get("CLOUDFLARE_TUNNEL_TOKEN", "").strip())
     ndi = ndi_module.NdiOutput(cfg.ndi, cfg.port)
     # `is_live` is read at the moment an install is attempted rather than
@@ -575,7 +568,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
                   "tour_completed": setup_state["tour"]},
         "slide_settings": slide_settings(),
         "ndi": ndi.status(),
-        "overlay_keys": overlay_key_list(),
         "wall_look": hub.wall_look,
         # The last preflight report, so a status page opened after the check
         # still shows it. A few KB.
@@ -610,8 +602,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
                       "not starting it; set the hostname on the status page first")
         if ndi.settings["enabled"]:
             await ndi.start()
-        if cfg.overlay_keys:
-            print(f"[relay] wall output keys in force: {', '.join(cfg.overlay_keys)}")
         ip = local_ip()
         login = f"?token={cfg.operator_token}"
         print(f"[relay] session {hub.session_id}")
@@ -1853,50 +1843,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
             print(f"[relay] could not save the wall look to disk: {exc}")
         return JSONResponse({"ok": True, "look": look}, headers=NO_STORE)
 
-    @app.post("/api/overlay-keys")
-    async def api_overlay_keys(request: Request) -> JSONResponse:
-        """Wall output keys (N-09): one per browser-source output - "obs",
-        "projector", "lobby" - so a forgotten scene or an old prop can be
-        switched off by revoking its key instead of changing every URL.
-
-        {"create": "obs"} makes (or replaces) a key for that name;
-        {"revoke": "obs"} removes it and closes the wall sockets that used it.
-        While any key exists, a wall socket without a valid ?key= is refused
-        (close 4403). With none, the wall needs no key, as before. Keys are
-        saved to event.toml's [overlay] section.
-        """
-        require_operator(request)
-        body = await read_json(request)
-        body = body or {}
-        if "create" not in body and "revoke" not in body:
-            raise HTTPException(status_code=400, detail="send create or revoke with a name")
-        field = "create" if "create" in body else "revoke"
-        name = text_field(body, field, 32)
-        if not re.match(r"^[A-Za-z0-9 _.-]{1,32}$", name):
-            raise HTTPException(status_code=400,
-                                detail="name must be 1-32 letters, digits, spaces, . _ or -")
-        if field == "create":
-            cfg.overlay_keys[name] = secrets.token_urlsafe(9)
-            print(f"[relay] wall output key created: {name}")
-        else:
-            if name not in cfg.overlay_keys:
-                raise HTTPException(status_code=404, detail=f"no key called {name!r}")
-            del cfg.overlay_keys[name]
-            print(f"[relay] wall output key revoked: {name}")
-            # Anyone holding the revoked key is dropped now, not at their
-            # next reconnect. Their page retries and is refused with 4403.
-            for client in list(hub.viewers.values()):
-                if (client.role == "wall" and client.key is not None
-                        and client.key != ndi.wall_key
-                        and client.key not in cfg.overlay_keys.values()):
-                    client.send(CLOSE_SENTINEL)
-        try:
-            config_module.save_section(config_target(), "[overlay]",
-                                       {"keys": config_module.format_overlay_keys(cfg.overlay_keys)})
-        except OSError as exc:
-            print(f"[relay] could not save overlay keys to disk: {exc}")
-        return JSONResponse({"ok": True, "keys": overlay_key_list()}, headers=NO_STORE)
-
     @app.post("/api/translation")
     async def api_translation(request: Request) -> JSONResponse:
         """Relay-local, like /api/youtube-captions: the target languages
@@ -1959,11 +1905,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
                         await ws.close(code=1013)
                         return
                     continue
-                if payload == CLOSE_SENTINEL:
-                    # Queued by an overlay-key revoke: end this socket with
-                    # the same code a refused key gets, so the page knows why.
-                    await ws.close(code=4403, reason="output key revoked")
-                    return
                 await ws.send_text(payload)
         except Exception:
             # Writing to a socket the client already dropped. Starlette and
@@ -2000,23 +1941,11 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
             hub.remove(client)
 
     @app.websocket("/ws/viewer")
-    async def ws_viewer(ws: WebSocket, role: str = "wall", lang: str = "",
-                        key: str = "") -> None:
+    async def ws_viewer(ws: WebSocket, role: str = "wall", lang: str = "") -> None:
+        # A wall address made while output keys existed still ends in ?key=;
+        # an unknown query parameter is simply not read, so it keeps working.
         await ws.accept()
-        # Output keys gate the wall only. Phones stay anonymous and public;
-        # a wall is an output somebody set up, and the key is how it is
-        # switched off again without touching the URL in ProPresenter or OBS.
-        # Accepted first so the 4403 reaches the page: a refused handshake is
-        # indistinguishable from the relay being down.
-        # The NDI helper's wall carries a key of its own (relay/ndi.py).
-        if (role == "wall" and cfg.overlay_keys and key != ndi.wall_key
-                and key not in cfg.overlay_keys.values()):
-            await ws.close(code=4403, reason="output key required")
-            print(f"[relay] refused wall {peer_of(ws)}: "
-                  f"{'no' if not key else 'unknown'} output key")
-            return
         client = hub.add_viewer(role, peer_of(ws), lang=lang)
-        client.key = key or None
         print(f"[relay] + {client} ({len(hub.viewers)} viewers)")
         await serve(ws, client, read=False)
         print(f"[relay] - {client} ({len(hub.viewers)} viewers)")

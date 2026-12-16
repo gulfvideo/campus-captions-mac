@@ -370,7 +370,6 @@ a password:
 | `POST /api/relay` | `{"port": 8001}` - save the port and restart the relay on it; the capture client follows, see below |
 | `POST /api/preflight` | run the preflight check now: a verdict plus findings with what to do about each, see below |
 | `POST /api/wall-look` | `{"look": "size=7&color=ffd700"}` - save the wall's look and restyle every wall on screen; see docs/MESSAGES.md |
-| `POST /api/overlay-keys` | `{"create": "obs"}` / `{"revoke": "obs"}` - wall output keys, see below |
 | `POST /api/youtube-captions` | `{"enabled": true}` - relay-local, see below |
 
 Pages are served with `no-store`: ProPresenter can hold a page for a whole
@@ -448,16 +447,6 @@ ProPresenter are actually connected. The thresholds are named at the top of
 the module; `docs/HOST-COMPATIBILITY.md` is where a venue's results go. The
 evaluation is a pure function of a snapshot, so `tests/test_preflight.py`
 covers every verdict without a relay.
-
-## Wall output keys
-
-`POST /api/overlay-keys` creates one revocable key per browser-source output
-("obs", "projector", "lobby"). While any key exists, `/ws/viewer?role=wall`
-without a valid `?key=` is accepted and closed with code 4403, and revoking a
-key closes that output's live sockets at once - so a forgotten OBS scene or an
-old prop can be switched off without editing every URL. With no keys the wall
-is open, as before; phones are never gated. The tuner offers existing keys
-and puts the chosen one into the URL it builds.
 
 ## The QR page and public site metadata
 
@@ -558,7 +547,6 @@ wins. The bare URL with no parameters works.
 | `soak` | — | synthetic captions, e.g. `?soak=1`, `?soak=6` for six times speed |
 | `relay` | — | override the relay host, e.g. `relay=10.0.4.12:8000` |
 | `lang` | — | which caption stream to show, e.g. `lang=es`; unset means the room's language. The tuner has a dropdown for it |
-| `key` | — | output key, required once any key exists (Settings → Wall output keys); the tuner fills it in |
 
 All sizing is in vh/vw so the graphic scales to whatever the LED processor is
 actually running.
