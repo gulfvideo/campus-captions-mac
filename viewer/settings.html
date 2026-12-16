@@ -579,54 +579,6 @@
     </div>
 </section>
 
-<section class="panel" id="panel-slides">
-  <div class="panel-head"><h2>ProPresenter slides on phones</h2>
-    <span class="badge" id="slides-badge">&mdash;</span>
-  </div>
-  <div class="panel-body" id="slides-body">
-      <label class="check"><input id="slides-enabled" type="checkbox">Show the current ProPresenter slide on phones</label>
-      <div class="disclosure-sub" id="slides-status" role="status" aria-live="polite">&mdash;</div>
-      <div class="fieldgrid">
-        <div class="field">
-          <label for="slides-where">ProPresenter runs on</label>
-          <select id="slides-where">
-            <option value="here">This Mac</option>
-            <option value="lan">Another computer on this network</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="slides-host">ProPresenter IP address</label>
-          <input id="slides-host" type="text" autocomplete="off" spellcheck="false" placeholder="127.0.0.1">
-          <span class="hint">127.0.0.1 for this Mac; otherwise the other computer&rsquo;s
-            address on the booth network, as numbers.</span>
-        </div>
-        <div class="field">
-          <label for="slides-port">Network port</label>
-          <input id="slides-port" type="text" inputmode="numeric" autocomplete="off">
-          <span class="hint">Shown in ProPresenter under Settings &rarr; Network. 1 to 65535.</span>
-        </div>
-        <div class="field">
-          <label for="slides-screen">Audience screen number</label>
-          <input id="slides-screen" type="text" inputmode="numeric" autocomplete="off">
-          <span class="hint">1 is the first screen in the current Look. 1 to 32.</span>
-        </div>
-      </div>
-      <div class="row actions">
-        <button id="btn-slides-save" type="button">Save</button>
-        <button id="btn-slides-discard" type="button" disabled>Discard changes</button>
-        <span class="effect" id="slides-effect" role="status"></span>
-      </div>
-      <div class="disclosure-sub help" id="slides-help">
-        This reads slides <i>from</i> ProPresenter for attendees&rsquo; phones. Captions get
-        into ProPresenter the other way round: as a web fill showing the wall address.
-        In ProPresenter, enable Network under Settings and note the port. Enable audience
-        output and that screen&rsquo;s Slide layer, then trigger a slide in Show view.
-        Sharing starts during a live event. Attendees choose Aa &rarr; Slides + Captions on
-        their phones. Static slide previews only; video, animations, and combined audience
-        layers are not reproduced.
-      </div>
-    </div>
-</section>
 </div>
 
 <!-- ============================ OUTPUTS ============================ -->
@@ -1630,50 +1582,6 @@
     })['catch'](function (e) { fail('port', e.message); });
   }
 
-  // ---- ProPresenter slides on phones --------------------------------------
-
-  var slideInputs = ['slides-where', 'slides-host', 'slides-port', 'slides-screen'];
-  function renderSlides(settings) {
-    if (!settings) return;
-    var preview = settings.preview || {};
-    $('slides-badge').textContent = settings.enabled ? 'On' : 'Off';
-    $('slides-badge').className = 'badge' + (preview.visible ? ' live' : '');
-    var messages = {
-      off: settings.enabled ? 'On. Slides are shared once the event is live.' : 'Slide sharing is off.',
-      connecting: 'Connecting to ProPresenter…',
-      connected: 'Connected — sharing the current slide.',
-      clear: 'Connected — no shareable slide. Check audience output and the Slide layer, then trigger a slide in Show view.',
-      unavailable: 'Slide unavailable. Check the IP address, network port, audience screen, and ProPresenter’s Network settings. Retrying automatically.'
-    };
-    $('slides-status').textContent = messages[preview.state] || 'Waiting for slide status…';
-    showSwitch('slides-enabled', settings.enabled, true);
-    if (!isDirty('slides') && !focusedIn(slideInputs)) {
-      $('slides-where').value = settings.allow_lan ? 'lan' : 'here';
-      $('slides-host').value = settings.host;
-      $('slides-port').value = settings.port;
-      $('slides-screen').value = Number(settings.screen) + 1;
-    }
-  }
-
-  function saveSlides() {
-    var portText = $('slides-port').value.trim();
-    var screenText = $('slides-screen').value.trim();
-    if (!/^\d+$/.test(portText) || Number(portText) < 1 || Number(portText) > 65535) {
-      fail('slides', 'the network port must be a number from 1 to 65535.'); return;
-    }
-    if (!/^\d+$/.test(screenText) || Number(screenText) < 1 || Number(screenText) > 32) {
-      fail('slides', 'the audience screen must be a number from 1 to 32.'); return;
-    }
-    postJSON('/api/slide-settings', {
-      host: $('slides-host').value.trim(), port: Number(portText),
-      screen: Number(screenText) - 1, allow_lan: $('slides-where').value === 'lan'
-    }).then(function (out) {
-      settle('slides', 'Saved and applied.');
-      renderSlides(out);
-      toast('Slide settings saved');
-    })['catch'](function (e) { fail('slides', e.message); });
-  }
-
   // ---- NDI output -------------------------------------------------------
   // The fields are a draft: they follow the relay only until someone edits
   // one, and reach a running feed only through Update output. The switch is
@@ -1739,7 +1647,6 @@
     renderYoutube(s.youtube);
     renderTunnel(s.public_hostname, s.tunnel);
     renderKeywords(s.source || {});
-    renderSlides(s.slide_settings);
     renderNdi(s.ndi);
     $('meta').textContent = 'session ' + s.session_id + '  ·  up ' + Math.round(s.uptime / 60) + 'm';
   }
@@ -1994,10 +1901,6 @@
       save: saveTranslationSettings,
       effect: 'Applies as soon as you save. No restart needed.'
     });
-    draft('slides', {
-      inputs: slideInputs, save: saveSlides,
-      effect: 'Applies as soon as you save, and is remembered.'
-    });
     draft('ndi', {
       button: 'btn-ndi-update', inputs: ndiInputs, save: updateNdi,
       effect: 'A running feed changes only when you press Update output.'
@@ -2022,12 +1925,6 @@
     wireSwitch('profanity-on', function (on) {
       return control('set_profanity_filter',
                      on ? 'Profanity filter on' : 'Profanity filter off', { enabled: on });
-    });
-    wireSwitch('slides-enabled', function (on) {
-      return postJSON('/api/slide-settings', { enabled: on }).then(function (out) {
-        renderSlides(out);
-        toast(on ? 'Slides on phones — on' : 'Slides on phones — off');
-      })['catch'](function (e) { toast('Slides on phones — ' + e.message); });
     });
     wireSwitch('ndi-enabled', function (on) {
       return postJSON('/api/ndi', { enabled: on }).then(function (out) {
@@ -2058,13 +1955,6 @@
     };
 
     $('ndi-size').addEventListener('change', ndiCustom);
-    // "This Mac" means the loopback address, so say so in the box instead
-    // of letting a leftover LAN address fail on Save.
-    $('slides-where').addEventListener('change', function () {
-      var host = $('slides-host');
-      if (this.value === 'here') host.value = '127.0.0.1';
-      else if (host.value.trim() === '127.0.0.1') { host.value = ''; host.focus(); }
-    });
     $('tunnel-token').addEventListener('input', function () { restorePlaceholder('tunnel-token'); });
     wireShow('btn-youtube-show', 'youtube-url');
     wireShow('btn-tunnel-show', 'tunnel-token');

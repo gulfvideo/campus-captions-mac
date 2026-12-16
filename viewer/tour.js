@@ -178,9 +178,7 @@
       page: '/settings', chapter: 'Settings', target: '#panel-event',
       title: 'The audience view',
       body: 'What someone sees on their own phone: your logo and ' +
-            'background, the languages they can choose, and optionally the ' +
-            'slide currently on the screen, so a person at the back can ' +
-            'read both from where they are sitting.',
+            'background, and the languages they can choose.',
       before: openTab('#tab-audience')
     },
     {

@@ -130,16 +130,6 @@ height = 1080
 fps = "29.97"               # "29.97", "30", "59.94" or "60"
 url = ""                    # optional wall settings for this feed only, e.g. "lang=es"
 
-# Optional read-only static cue thumbnails for phones. Normally set on the
-# Settings page (Audience -> ProPresenter slides on phones), which applies it
-# at once; restart after editing this file by hand.
-# See docs/PHONE-SLIDES.md before enabling; audience Look overrides are unsupported.
-[slides]
-enabled = false
-host = "127.0.0.1"
-port = 1025
-screen = 0                  # zero-based audience screen in the current Look
-approved_hosts = []          # explicit RFC1918 IPs only when using another local Mac
 
 # How Campus Captions opens its own pages. "app" is a chromeless browser
 # window - no address bar, no tabs, its own taskbar or Dock entry - which is

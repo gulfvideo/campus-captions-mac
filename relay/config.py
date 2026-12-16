@@ -327,13 +327,6 @@ class RelayConfig:
     event_logo_alt: str = ""
     event_disclaimer: str = ""
 
-    # [slides] - separate, read-only audience thumbnails; disabled by default.
-    slides_enabled: bool = False
-    slides_host: str = "127.0.0.1"
-    slides_port: int = 1025
-    slides_screen: int = 0
-    slides_approved_hosts: tuple[str, ...] = ()
-
     # [wall] look - the wall's size, colours and position as the query string
     # the tuner used to put in every wall address ("size=7&color=ffd700").
     # Empty means the built-in look. See clean_wall_look.
@@ -422,16 +415,6 @@ def load(path: Path | None = None) -> RelayConfig:
             if isinstance(data.get("ndi"), dict):
                 cfg.ndi = dict(data["ndi"])
             cfg.wall_look = clean_wall_look((data.get("wall", {}) or {}).get("look", ""))
-
-            slides = data.get("slides", {})
-            if not isinstance(slides, dict):
-                slides = {}
-            cfg.slides_enabled = slides.get("enabled", False) is True
-            cfg.slides_host = str(slides.get("host", "127.0.0.1"))
-            cfg.slides_port = slides.get("port", 1025)
-            cfg.slides_screen = slides.get("screen", 0)
-            approved = slides.get("approved_hosts", [])
-            cfg.slides_approved_hosts = tuple(approved) if isinstance(approved, list) else ()
 
             ui = data.get("ui", {}) or {}
             mode = str(ui.get("window_mode", cfg.window_mode)).strip().lower()

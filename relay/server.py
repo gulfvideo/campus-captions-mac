@@ -62,7 +62,6 @@ from . import config as config_module
 from . import event as event_module
 from . import ndi as ndi_module
 from . import preflight as preflight_module
-from .slides import SlideClient, SlidePreview
 from . import speech as speech_module
 from . import transcript as transcript_module
 from . import translate as translate_module
@@ -299,22 +298,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
     event = event_module.EventState.from_config(cfg, config_module.DEFAULT_CONFIG.parent)
     hub.event = event
     hub.wall_look = cfg.wall_look
-    slide_client = None
-    if cfg.slides_enabled:
-        try:
-            slide_client = SlideClient(cfg.slides_host, cfg.slides_port,
-                                       cfg.slides_screen, cfg.slides_approved_hosts)
-        except (ValueError, TypeError):
-            pass  # Bad optional configuration must not interrupt captions.
-    slides = SlidePreview(slide_client, cfg.slides_enabled)
-    slides.set_live(event.state == "live")
-
-    def slide_settings():
-        return {"enabled": cfg.slides_enabled, "host": cfg.slides_host,
-                "port": cfg.slides_port, "screen": cfg.slides_screen,
-                "allow_lan": cfg.slides_host in cfg.slides_approved_hosts,
-                "preview": slides.public()}
-
     last_preflight: dict = {"report": None}
     # Mutable so /api/setup can flip it without a relay restart: the wizard's
     # last step writes [setup] completed into event.toml, and the very next
@@ -566,7 +549,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
                   # starts itself off this, so it has to arrive with the
                   # first frame rather than after a second request.
                   "tour_completed": setup_state["tour"]},
-        "slide_settings": slide_settings(),
         "ndi": ndi.status(),
         "wall_look": hub.wall_look,
         # The last preflight report, so a status page opened after the check
@@ -590,7 +572,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
             asyncio.create_task(heartbeat_loop()),
             asyncio.create_task(status_loop()),
         ]
-        slides.start()
         await translation.apply(translation.targets)
         if cfg.tunnel_start_enabled and tunnel.configured:
             # Without a hostname nothing would be treated as public, so a
@@ -641,7 +622,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
         try:
             yield
         finally:
-            await slides.stop()
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
@@ -656,7 +636,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
     app = FastAPI(title="Campus Captions relay", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.hub = hub
-    app.state.slides = slides
     app.state.config = cfg
     # Set by /api/relay when the operator changes the port: whoever runs the
     # uvicorn server (relay/__main__.py, macapp/menubar.py) sets
@@ -859,14 +838,7 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
             "available": translation.languages(),
             "offered": list(cfg.offer_languages),
             "event": event.public(),
-            "slides": slides.public(),
         }, headers=NO_STORE)
-
-    @app.get("/api/slides")
-    async def api_slides(request: Request) -> JSONResponse:
-        if request.query_params:
-            raise HTTPException(status_code=400, detail="no query parameters accepted")
-        return JSONResponse(slides.public(), headers=NO_STORE)
 
     @app.get("/api/speech/{lang}/{utterance}")
     async def api_speech(lang: str, utterance: str, request: Request) -> Response:
@@ -903,15 +875,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
             headers["Content-Range"] = f"bytes {start}-{end}/{len(data)}"
             return Response(data[start:end + 1], status_code=206, media_type="audio/mp4", headers=headers)
         return Response(data, media_type="audio/mp4", headers=headers)
-
-    @app.get("/api/slides/image/{revision}")
-    async def api_slide_image(revision: str, request: Request) -> Response:
-        if request.query_params:
-            raise HTTPException(status_code=400, detail="no query parameters accepted")
-        image = slides.image(revision)
-        if image is None:
-            raise HTTPException(status_code=404, detail="no current slide", headers=NO_STORE)
-        return Response(image, media_type="image/png", headers=NO_STORE)
 
     def serve_slot(slot: event_module.ImageSlot, what: str) -> Response:
         """A public image, cached by URL: viewers append ?v=<version> so a
@@ -1185,7 +1148,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
                                 detail="send state, title, message, notice, pause_message, "
                                         "and/or disclaimer")
         event.update(**fields)
-        slides.set_live(event.state == "live")
         try:
             config_module.save_event_settings(config_target(), fields)
         except OSError as exc:
@@ -1214,7 +1176,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
         if "title" in body:
             fields["title"] = text_field(body, "title", 80, allow_empty=True)
         event.update(**fields)
-        slides.set_live(False)
         try:
             config_module.save_event_settings(config_target(), fields)
         except OSError as exc:
@@ -1763,42 +1724,6 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
         return JSONResponse(
             {"ok": True, **tunnel.status(), "public_hostname": cfg.public_hostname},
             headers=NO_STORE)
-
-    @app.get("/api/slide-settings")
-    async def get_slide_settings(request: Request) -> JSONResponse:
-        require_operator(request)
-        return JSONResponse(slide_settings(), headers=NO_STORE)
-
-    @app.post("/api/slide-settings")
-    async def set_slide_settings(request: Request) -> JSONResponse:
-        require_operator(request)
-        body = await read_json(request)
-        fields = {"enabled", "host", "port", "screen", "allow_lan"}
-        if not body or set(body) - fields:
-            raise HTTPException(status_code=400, detail="send slide settings only")
-        values = {key: body.get(key, slide_settings()[key]) for key in fields}
-        if type(values["enabled"]) is not bool or type(values["allow_lan"]) is not bool:
-            raise HTTPException(status_code=400, detail="enabled and allow_lan must be true or false")
-        host = values["host"]
-        if not isinstance(host, str) or not host or len(host) > 45:
-            raise HTTPException(status_code=400, detail="enter a literal IP address")
-        host = host.strip()
-        approved = [host] if values["allow_lan"] else []
-        try:
-            client = SlideClient(host, values["port"], values["screen"], approved)
-        except (ValueError, TypeError) as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        try:
-            config_module.save_section(config_target(), "[slides]", {
-                "enabled": values["enabled"], "host": host, "port": values["port"],
-                "screen": values["screen"], "approved_hosts": approved})
-        except OSError as exc:
-            raise HTTPException(status_code=500, detail="could not save slide settings") from exc
-        cfg.slides_enabled = values["enabled"]
-        cfg.slides_host, cfg.slides_port = host, values["port"]
-        cfg.slides_screen, cfg.slides_approved_hosts = values["screen"], tuple(approved)
-        slides.configure(client, cfg.slides_enabled)
-        return JSONResponse(slide_settings(), headers=NO_STORE)
 
     @app.post("/api/ndi")
     async def api_ndi(request: Request) -> JSONResponse:

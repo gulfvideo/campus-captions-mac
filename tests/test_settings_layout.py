@@ -42,15 +42,14 @@ SETTINGS_BY_TAB = {
                  "btn-whisper-download", "wh-compute", "wh-interim", "wh-silence",
                  "apple-locale"],
     "audience": ["event-disclaimer", "event-logo-alt", "event-image", "event-logo",
-                 "lang-grid", "slides-enabled", "slides-where", "slides-host",
-                 "slides-port", "slides-screen"],
+                 "lang-grid"],
     "outputs": ["ndi-enabled", "ndi-key", "ndi-fps",
                 "ndi-size", "ndi-width", "ndi-height", "btn-ndi-update",
                 "youtube-enabled", "youtube-url"],
     "system": ["window-app", "window-browser", "relay-port", "tunnel-enabled",
                "tunnel-hostname", "tunnel-token", "btn-update-check"],
 }
-SWITCHES = ["profanity-on", "slides-enabled", "ndi-enabled",
+SWITCHES = ["profanity-on", "ndi-enabled",
             "youtube-enabled", "tunnel-enabled"]
 
 
@@ -139,7 +138,7 @@ class DesignSystemTests(unittest.TestCase):
 
     def test_every_panel_with_fields_has_the_same_action_row(self):
         drafts = self.drafts()
-        self.assertEqual(sorted(drafts), ["event", "ndi", "port", "slides",
+        self.assertEqual(sorted(drafts), ["event", "ndi", "port",
                                           "translation", "tuning", "tunnel", "youtube"])
         present = set(ids(SETTINGS))
         for name, body in drafts.items():
@@ -197,7 +196,7 @@ class AccessibilityTests(unittest.TestCase):
     def test_panels_have_real_headings(self):
         panels = re.findall(r'<section class="panel" id="([a-z-]+)">(.*?)</section>',
                             SETTINGS, re.DOTALL)
-        self.assertGreaterEqual(len(panels), 14)
+        self.assertGreaterEqual(len(panels), 13)
         for name, body in panels:
             self.assertEqual(len(re.findall(r"<h2\b", body)), 1, name)
         self.assertEqual(SETTINGS.count("<h1"), 1)
@@ -319,7 +318,8 @@ class RememberedTests(unittest.TestCase):
     def test_removed_sections_in_an_old_file_are_ignored_not_an_error(self):
         self.path.write_text(self.path.read_text(encoding="utf-8")
                              + '\n[propresenter]\nhost = "10.0.0.5"\nstart_enabled = true\n'
-                             + '\n[overlay]\nkeys = ["obs:abc123"]\n', encoding="utf-8")
+                             + '\n[overlay]\nkeys = ["obs:abc123"]\n'
+                             + '\n[slides]\nenabled = true\nhost = "10.0.0.5"\n', encoding="utf-8")
         config_module.load(self.path)
         with self.client.websocket_connect("/ws/viewer?role=wall") as wall:
             self.assertEqual(wall.receive_json()["type"], "hello")
@@ -331,12 +331,6 @@ class RememberedTests(unittest.TestCase):
         self.assertEqual(saved["relay"]["port"], 8000)
         self.assertIn("# the board send", self.path.read_text(encoding="utf-8"))
 
-    def test_a_switch_can_be_flipped_without_resending_the_fields(self):
-        # The page's on/off switches post {"enabled": ...} alone.
-        r = self.client.post("/api/slide-settings", json={"enabled": True})
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertIs(self.saved()["slides"]["enabled"], True)
-        self.assertEqual(r.json()["host"], "127.0.0.1")
 
 
 if __name__ == "__main__":
