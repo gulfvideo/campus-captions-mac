@@ -278,6 +278,29 @@ class RememberedTests(unittest.TestCase):
         self.control(action="select_backend", backend="mock")
         self.assertEqual(self.saved()["capture"]["backend"], "whisper")
 
+    def test_the_capture_client_starts_with_what_was_saved(self):
+        # The read side: what the next launch's capture client loads.
+        from capture import config as capture_config
+        self.control(action="select_backend", backend="whisper")
+        self.control(action="set_profanity_filter", enabled=False)
+        with mock.patch.dict("os.environ"), \
+                mock.patch.object(capture_config, "load_env_file", lambda: None), \
+                mock.patch.object(capture_config, "setup_logging", lambda name: None):
+            import os
+            os.environ.pop("CAPTIONS_BACKEND", None)
+            loaded = capture_config.load(self.path)
+        self.assertEqual(loaded.backend, "whisper")
+        self.assertIs(loaded.backend_config["mask_profanity"], False)
+
+    def test_the_phone_remote_cannot_change_what_is_remembered(self):
+        for body in ({"action": "select_backend", "backend": "whisper"},
+                     {"action": "set_profanity_filter", "enabled": False}):
+            r = self.client.post("/api/control", json=body,
+                                 headers={"Authorization": "Bearer rk"})
+            self.assertIn(r.status_code, (401, 403), r.text)
+        self.assertEqual(self.saved()["capture"]["backend"], "auto")
+        self.assertIs(self.saved()["keywords"]["profanity_filter"], True)
+
     def test_saving_one_thing_leaves_the_rest_of_the_file_alone(self):
         self.control(action="select_backend", backend="apple_speech")
         saved = self.saved()

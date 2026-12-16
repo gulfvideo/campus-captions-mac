@@ -440,8 +440,8 @@
     <span class="badge" id="tuning-badge">&mdash;</span>
   </div>
   <div class="panel-body">
-    <div class="disclosure-sub">The defaults suit a lecture or a service. Only the settings
-      for the engine in use are shown.</div>
+    <div class="disclosure-sub">The defaults suit a lecture or a service. With Apple or Whisper
+      chosen, only that engine's settings are shown.</div>
 
     <div id="tuning-whisper" class="sub-block">
       <h3 class="subhead">Whisper</h3>
@@ -1045,6 +1045,7 @@
     d.save.onclick = opts.save;
     d.discard.onclick = function () {
       settle(name);
+      document.activeElement.blur();   // the next status push refills every field
       if (opts.discard) opts.discard();
       toast('Changes discarded');
     };
