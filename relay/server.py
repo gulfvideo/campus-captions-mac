@@ -3,7 +3,7 @@
 Endpoints (see docs/MESSAGES.md):
 
     GET  /wall /phone /status      the three pages
-    GET  /settings                 API keys, integrations, keywords, welcome-screen config
+    GET  /settings                 word lists, engine, audience view, outputs, system
     GET  /tune                     build a wall-view URL with sliders
     GET  /qr                       QR code for the phone URL
     GET  /fonts/<name>             bundled font files (self-hosted, no CDN)
@@ -125,6 +125,11 @@ REMOTE_COOKIE = "captions_remote"
 # The only /api/control actions a phone remote may send: Go live has to
 # start the recognizer, and an ended event should be able to stop it.
 REMOTE_CONTROL_ACTIONS = {"open_stream", "close_stream"}
+# The caption engines whose choice survives a restart. Practice mode (mock)
+# is deliberately missing: a rehearsal left in practice mode must not open
+# Sunday's service replaying a script, so it lasts until the app is quit and
+# the next launch goes back to the last real engine chosen.
+REMEMBERED_BACKENDS = {"apple_speech", "whisper"}
 
 REMOTE_LOGIN_HTML = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -1166,6 +1171,20 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
                 config_module.save_audio_gain(config_target(), fields["gain_db"])
             except OSError as exc:
                 print(f"[relay] could not save the input gain to disk: {exc}")
+        elif action == "set_profanity_filter":
+            # Remembered like the gain beside it: a filter switched on for a
+            # chapel service must not come back off at the next launch.
+            try:
+                config_module.save_section(config_target(), "[keywords]",
+                                           {"profanity_filter": fields["enabled"]})
+            except OSError as exc:
+                print(f"[relay] could not save the profanity filter to disk: {exc}")
+        elif action == "select_backend" and fields["backend"] in REMEMBERED_BACKENDS:
+            try:
+                config_module.save_section(config_target(), "[capture]",
+                                           {"backend": fields["backend"]})
+            except OSError as exc:
+                print(f"[relay] could not save the caption engine to disk: {exc}")
         return JSONResponse(
             {"ok": True, "action": action, "delivered_to": delivered},
             headers=NO_STORE,

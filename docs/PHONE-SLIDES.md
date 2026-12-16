@@ -11,8 +11,8 @@ operators should continue describing essential visual content in speech.
 ## Operator setup
 
 1. Enable Network/API access in ProPresenter and note its displayed API port.
-2. In the Campus Captions menu bar, choose **Open Settings → Slides + Captions**.
-3. Check **Share ProPresenter slides with attendees**. Enter `127.0.0.1` when
+2. In the Campus Captions menu bar, choose **Open Settings → Audience → ProPresenter slides on phones**.
+3. Turn on **Show the current ProPresenter slide on phones**. Enter `127.0.0.1` when
    both apps run on the same Mac, and enter ProPresenter's API port.
 4. For ProPresenter on another Mac, enter its private LAN IP address and check
    **Allow connection to this Mac on the local network**.

@@ -71,8 +71,8 @@
       title: 'Or just the captions',
       body: 'Starting captions on their own lets you check levels and ' +
             'accuracy while the audience still sees the welcome screen. ' +
-            'When the program begins, <b>Go live to audience</b> on the ' +
-            'live screen hands it over to them.'
+            'When the program begins, <b>Live</b> under <b>Audience ' +
+            'sees</b> at the top hands it over to them.'
     },
     {
       page: '/status', chapter: 'Console', target: '#btn-preflight',
@@ -118,7 +118,7 @@
       page: '/tune', chapter: 'Tuner', target: '#controls',
       title: 'The controls',
       body: 'Text size, how many lines, colours, alignment and how long a ' +
-            'line stays up. Nothing here is saved to the system - each ' +
+            'line stays up. Nothing here changes a running wall - each ' +
             'change simply rewrites the address at the top of the page.'
     },
     {
@@ -140,10 +140,11 @@
     {
       page: '/settings', chapter: 'Settings', target: '#tabs',
       title: 'Everything else',
-      body: 'Five tabs, grouped by who the setting is for: the ' +
-            '<b>Event</b> itself, how the words are <b>Captioned</b>, what ' +
-            'the <b>Audience</b> gets, the <b>Outputs</b> you feed, and the ' +
-            '<b>System</b> underneath. Nothing here needs a config file.'
+      body: 'Four tabs, grouped by what the setting is for: how speech ' +
+            'becomes <b>Captions</b>, what the <b>Audience</b> gets on ' +
+            'their phones, the <b>Outputs</b> you feed, and the ' +
+            '<b>System</b> underneath. A switch acts the moment you flip ' +
+            'it; anything you type waits for that panel\'s <b>Save</b>.'
     },
     {
       page: '/settings', chapter: 'Settings', target: '#panel-keyterms',
@@ -164,28 +165,33 @@
       before: openTab('#tab-captions')
     },
     {
-      page: '/settings', chapter: 'Settings', target: '#panel-tuning',
-      title: 'Recognition tuning',
-      body: 'How eagerly the engine commits to what it heard. The defaults ' +
-            'are marked, and they suit most rooms - come here when captions ' +
-            'lag behind the speaker, or arrive in fragments, and change one ' +
+      page: '/settings', chapter: 'Settings', target: '#panel-engine',
+      title: 'The caption engine',
+      body: 'The same choice as on the status page, here beside ' +
+            'everything that depends on it: the Whisper model download, ' +
+            'and under it the fine-tuning for whichever engine is in use. ' +
+            'The defaults suit most rooms - come here when captions lag ' +
+            'behind the speaker or arrive in fragments, and change one ' +
             'thing at a time.',
       before: openTab('#tab-captions')
     },
     {
-      page: '/settings', chapter: 'Settings', target: '#panel-slides',
+      page: '/settings', chapter: 'Settings', target: '#panel-event',
       title: 'The audience view',
-      body: 'What someone sees on their own phone: the captions, and ' +
-            'optionally the slide currently on the screen, so a person at ' +
-            'the back can read both from where they are sitting.',
+      body: 'What someone sees on their own phone: your logo and ' +
+            'background, the languages they can choose, and optionally the ' +
+            'slide currently on the screen, so a person at the back can ' +
+            'read both from where they are sitting.',
       before: openTab('#tab-audience')
     },
     {
       page: '/settings', chapter: 'Settings', target: '#panel-pp',
       title: 'ProPresenter and other outputs',
-      body: 'If the room already runs ProPresenter, the relay can talk to it ' +
-            'directly. Alongside it are the keys for OBS-style overlays and ' +
-            'the YouTube upload, for events that are also streamed.',
+      body: 'If the room already runs ProPresenter, captions can be sent ' +
+            'to it directly. Alongside it are the keys for each wall ' +
+            'address, the NDI output, and live captions for a YouTube ' +
+            'broadcast. Every output has its own switch and stays off ' +
+            'until you turn it on.',
       before: openTab('#tab-outputs')
     },
     {

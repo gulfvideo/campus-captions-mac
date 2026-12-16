@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Captions status</title>
+<title>Campus Captions — Status</title>
 <!-- include theme.css -->
 <style>
   /* ---- console-specific layout ---------------------------------------
@@ -165,6 +165,10 @@
     overflow-wrap: anywhere;
   }
   #last-line b { color: var(--text); font-weight: 500; }
+
+  #live-adjust > summary { cursor: pointer; width: fit-content; }
+  #live-adjust[open] > summary { margin-bottom: 8px; }
+  .wall-note { font-size: 13px; color: var(--text-2); }
 </style>
 </head>
 <body>
@@ -235,7 +239,7 @@
         <span class="subtitle" id="ready-sub">Not live yet</span>
       </div>
 
-      <div class="card card-flush" id="checklist">
+      <div id="checklist-ready"><div class="card card-flush" id="checklist">
         <div class="check-row">
           <span class="mark" id="mark-mic" aria-hidden="true"></span>
           <div class="check-body">
@@ -268,10 +272,11 @@
               <span class="said" id="asr-state">&mdash;</span>
             </div>
             <div class="check-line">
-              <label class="sr-only" for="backend-select">Transcription backend</label>
+              <label class="sr-only" for="backend-select">Caption engine</label>
               <select id="backend-select" disabled>
                 <option value="">Waiting for capture client&hellip;</option>
               </select>
+              <a class="pill plain" href="/settings#captions">Engine settings</a>
             </div>
             <span class="subtitle" id="asr-sub">&nbsp;</span>
           </div>
@@ -286,7 +291,7 @@
             </div>
           </div>
         </div>
-      </div>
+      </div></div>
 
       <div class="linkrow" id="audience-link">
         <div class="what">
@@ -370,6 +375,17 @@
       </div>
     </div>
 
+    <!-- The microphone, boost and engine rows from the ready screen are
+         moved in here while captions run (see placeChecklist), so a level
+         that is too hot can be fixed mid-event. One set of controls, in
+         whichever screen is showing - never two copies to disagree. -->
+    <details id="live-adjust">
+      <summary class="group-head">Adjust the microphone or engine</summary>
+      <div id="checklist-live"></div>
+      <p class="group-note" style="margin-left:4px">Changing the microphone or the engine
+        interrupts captions for a moment. Boost does not.</p>
+    </details>
+
     <div class="group" id="hand-captions">
       <h2 class="group-head">Send a caption by hand</h2>
       <div class="quick-captions" id="caption-row">
@@ -399,7 +415,7 @@
 <div class="pane" id="pane-event" hidden>
   <div class="headings">
     <h1 class="title">Event</h1>
-    <span class="subtitle">What the audience reads for this event. Logo, background and disclaimer are in Settings.</span>
+    <span class="subtitle">What the audience reads for this event. The logo, background image and disclaimer stay the same between events, so they are in <a href="/settings#audience">Settings &rarr; Audience</a>.</span>
   </div>
   <div class="card">
     <div class="ev-grid">
@@ -424,7 +440,9 @@
     </div>
     <div class="row" style="margin-top:16px">
       <button class="pill filled" id="btn-ev-save" type="button">Save</button>
+      <button class="pill" id="btn-ev-discard" type="button" disabled>Discard changes</button>
       <button class="pill" id="btn-event-next" type="button">Set up next event&hellip;</button>
+      <span class="subtitle" id="ev-effect" role="status" style="font-size:13px">Phones update as soon as you save.</span>
     </div>
     <p class="group-note" style="margin:12px 0 0">Set up next event saves the transcript so far, clears every
       screen and brings back the welcome screen under a new title.</p>
@@ -467,7 +485,7 @@
 <div class="pane" id="pane-screens" hidden>
   <div class="headings">
     <h1 class="title">Screens</h1>
-    <span class="subtitle">The addresses to hand out, and how the wall is set up.</span>
+    <span class="subtitle">The addresses to hand out, and where each screen is set up.</span>
   </div>
 
   <div class="group">
@@ -476,9 +494,10 @@
       <div class="what">
         <b>Wall view &mdash; ProPresenter, OBS, a projector</b>
         <code id="url-wall">&mdash;</code>
+        <span class="wall-note" id="wall-note" hidden></span>
       </div>
       <button class="pill" type="button" data-copy="url-wall">Copy</button>
-      <a class="pill" href="/wall" target="_blank" rel="noopener">Open</a>
+      <a class="pill" id="open-wall" href="/wall" target="_blank" rel="noopener">Open</a>
     </div>
     <div class="linkrow">
       <div class="what">
@@ -510,16 +529,26 @@
   </div>
 
   <div class="group">
-    <h2 class="group-head">The wall</h2>
+    <h2 class="group-head">Set up the screens</h2>
     <div class="list">
       <a class="list-row" href="/tune" id="link-tune">
-        <span class="label">Tune the wall view</span>
+        <span class="label">Wall look</span>
         <span class="value">Size, colours, position</span>
         <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg>
       </a>
       <a class="list-row" href="/settings#outputs">
-        <span class="label">ProPresenter &amp; outputs</span>
-        <span class="value">Settings</span>
+        <span class="label">Wall keys, ProPresenter, NDI and YouTube</span>
+        <span class="value">Settings &rarr; Outputs</span>
+        <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg>
+      </a>
+      <a class="list-row" href="/settings#audience">
+        <span class="label">Phone branding, translation and slides</span>
+        <span class="value">Settings &rarr; Audience</span>
+        <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg>
+      </a>
+      <a class="list-row" href="/settings#system">
+        <span class="label">Public address and network port</span>
+        <span class="value">Settings &rarr; System</span>
         <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg>
       </a>
     </div>
@@ -606,7 +635,7 @@
       if (!backends.length) {
         var empty = document.createElement('option');
         empty.value = '';
-        empty.textContent = source.connected ? 'No backends available' : 'Waiting for capture client…';
+        empty.textContent = source.connected ? 'No engines available' : 'Waiting for capture client…';
         select.appendChild(empty);
       } else {
         backends.forEach(function (name) {
@@ -730,7 +759,7 @@
     var fault = health && health.fault;
     var sub;
     if (ev.state === 'starting') {
-      sub = 'Attendees see the welcome screen. Press Go live to audience when the program begins.';
+      sub = 'Attendees see the welcome screen. Choose Live under “Audience sees” when the program begins.';
     } else if (ev.state === 'paused') {
       sub = 'Attendees see “' + (ev.pause_message || 'Captions paused') + '” over their captions.';
     } else if (ev.state === 'ended') {
@@ -877,6 +906,12 @@
   // The Event pane's fields follow the relay, but never under someone typing.
   var EV_BOX = { title: 'ev-title', message: 'ev-message', notice: 'ev-notice', pause_message: 'ev-pause' };
   var evDirty = false;
+  function setEvDirty(on, said) {
+    evDirty = on;
+    $('btn-ev-discard').disabled = !on;
+    $('ev-effect').textContent = said
+      || (on ? 'Unsaved changes. ' : '') + 'Phones update as soon as you save.';
+  }
   function fillEventFields(ev) {
     if (evDirty) return;
     Object.keys(EV_BOX).forEach(function (k) {
@@ -901,8 +936,39 @@
     first.then(function () { eventPost({ state: state }, LABEL[state]); });
   }
 
+  // The addresses to hand out. While wall output keys exist a plain /wall is
+  // refused, so the address shown is one that works: the first key's.
+  function renderAddresses(s) {
+    if (!s.relay) return;
+    var base = 'http://' + s.relay.ip + ':' + s.relay.port;
+    var keys = s.overlay_keys || [];
+    var wall = keys.length ? keys[0].url : base + '/wall';
+    $('url-wall').textContent = wall;
+    $('open-wall').href = keys.length ? '/wall?key=' + encodeURIComponent(keys[0].key) : '/wall';
+    $('wall-note').hidden = !keys.length;
+    $('wall-note').textContent = keys.length
+      ? 'This is the “' + keys[0].name + '” output’s address. '
+        + (keys.length > 1 ? 'The other ' + (keys.length - 1) + ' are' : 'Keys are')
+        + ' under Settings → Outputs.'
+      : '';
+    // The phone link is what gets handed out; prefer the https tunnel
+    // address when there is one, like the QR code does.
+    var host = s.public_hostname || s.relay.public_hostname;
+    var phone = (host ? 'https://' + host : base) + '/phone';
+    $('url-phone').textContent = phone;
+    $('url-phone-2').textContent = phone;
+  }
+
+  // The checklist card lives in whichever console screen is showing.
+  function placeChecklist(open) {
+    var home = $(open ? 'checklist-live' : 'checklist-ready');
+    var card = $('checklist');
+    if (card.parentNode !== home) home.appendChild(card);
+  }
+
   function render(s) {
     lastSnap = s;
+    renderAddresses(s);
     renderAudience(s);
     renderPreflight(s.preflight);
     renderEvent(s.event, s.health);
@@ -916,6 +982,7 @@
     // because an operator glancing up mid-service must not have to read.
     $('view-ready').hidden = open;
     $('view-live').hidden = !open;
+    placeChecklist(open);
 
     var a = AUDIO[s.audio.state] || ['bad', s.audio.state];
     var audioSub;
@@ -958,7 +1025,7 @@
     } else {
       $('asr-latency').textContent = 'Not measured';
     }
-    var engine = BACKEND_LABELS[s.source.backend] || s.source.backend || 'no backend';
+    var engine = BACKEND_LABELS[s.source.backend] || s.source.backend || 'no engine';
     $('asr-sub').textContent = engine + '  ·  ' + s.asr.finals + ' lines';
     $('asr-sub-live').textContent = engine;
     $('c-asr').className = 'tile' + (r[0] === 'bad' ? ' bad' : '');
@@ -1005,6 +1072,7 @@
   function renderOffline() {
     $('view-ready').hidden = false;
     $('view-live').hidden = true;
+    placeChecklist(false);
     setMark('mark-mic', 'bad');
     setMark('mark-asr', 'bad');
     setMark('mark-screens', '');
@@ -1071,9 +1139,7 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     }).then(function (r) { return r.json(); }).then(function (out) {
-      toast(out.delivered_to
-        ? label + ' — sent to capture client'
-        : label + ' — no capture client connected');
+      toast(out.delivered_to ? label : label + ' — no capture client connected');
     })['catch'](function () { toast(label + ' — failed, relay unreachable'); });
   }
 
@@ -1103,7 +1169,8 @@
       body: JSON.stringify(fields)
     }).then(jsonOrThrow).then(function () {
       toast(label);
-    })['catch'](function (e) { toast(label + ' — ' + e.message); });
+      return true;
+    })['catch'](function (e) { toast(label + ' — ' + e.message); return false; });
   }
 
   // A caption the operator typed: committed by the relay itself, so it
@@ -1202,12 +1269,21 @@
       b.onclick = function () { setAudience(this.getAttribute('data-state')); };
     });
     Object.keys(EV_BOX).forEach(function (k) {
-      $(EV_BOX[k]).oninput = function () { evDirty = true; };
+      $(EV_BOX[k]).oninput = function () { setEvDirty(true); };
+      $(EV_BOX[k]).onkeydown = function (e) { if (e.key === 'Enter') $('btn-ev-save').onclick(); };
     });
     $('btn-ev-save').onclick = function () {
       var fields = {};
       Object.keys(EV_BOX).forEach(function (k) { fields[k] = $(EV_BOX[k]).value.trim(); });
-      eventPost(fields, 'Event saved').then(function () { evDirty = false; });
+      eventPost(fields, 'Event saved').then(function (ok) {
+        if (ok) setEvDirty(false, 'Saved. Phones have the new wording.');
+      });
+    };
+    $('btn-ev-discard').onclick = function () {
+      setEvDirty(false);
+      document.activeElement.blur();      // so no field counts as "being typed in"
+      if (lastSnap && lastSnap.event) fillEventFields(lastSnap.event);
+      toast('Changes discarded');
     };
     $('btn-clear').onclick = function () { control('clear', 'Cleared'); };
 
@@ -1264,7 +1340,7 @@
       relayAction('reset_transcript', 'Transcript reset');
     };
     $('btn-refresh-devices').onclick = function () {
-      control('refresh_audio_devices', 'Refresh audio devices');
+      control('refresh_audio_devices', 'Microphone list refreshed');
     };
     $('audio-gain').oninput = function () {
       gainDragging = true;
@@ -1288,7 +1364,7 @@
       pendingDevice = index;
       clearTimeout(pendingTimer);
       pendingTimer = setTimeout(function () { pendingDevice = null; }, 6000);
-      control('select_audio_device', 'Change audio input', { device: index });
+      control('select_audio_device', 'Microphone changed', { device: index });
     };
     $('backend-select').onchange = function () {
       var name = this.value;
@@ -1296,19 +1372,12 @@
       pendingBackend = name;
       clearTimeout(pendingBackendTimer);
       pendingBackendTimer = setTimeout(function () { pendingBackend = null; }, 6000);
-      control('select_backend', 'Change transcription backend', { backend: name });
+      control('select_backend', 'Caption engine: ' + (BACKEND_LABELS[name] || name), { backend: name });
     };
 
     fetch('/api/status').then(function (r) { return r.json(); }).then(function (s) {
       if (s.relay) {
-        var base = 'http://' + s.relay.ip + ':' + s.relay.port;
-        $('url-wall').textContent = base + '/wall';
-        // The phone link is what gets handed out; prefer the https tunnel
-        // address when there is one, like the QR code does.
-        var phone = (s.relay.public_hostname
-          ? 'https://' + s.relay.public_hostname : base) + '/phone';
-        $('url-phone').textContent = phone;
-        $('url-phone-2').textContent = phone;
+        renderAddresses(s);
         showRemote(s.relay.remote_url);
         // First launch on this machine: show the operator round before
         // they have to guess what any of this is. Offered from here rather

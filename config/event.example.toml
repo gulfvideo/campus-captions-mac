@@ -34,11 +34,11 @@ source = "en"
 offer = []
 
 # What attendees see on their phones before and after the captions: the
-# welcome screen. Everything here is editable live from the status page's
-# "Event & welcome screen" panel, which also writes it back into this file,
-# and `state` is saved on every Start/Pause/End so a relay restart mid-event
-# does not put the welcome screen back up. A background photo goes in
-# config/welcome.jpg|png|webp via the same panel (gitignored).
+# welcome screen. The title and messages are edited on the status page's
+# Event pane; the disclaimer, logo and background photo on the Settings page
+# under Audience. Both write back into this file, and `state` is saved on
+# every change so a relay restart mid-event does not put the welcome screen
+# back up. The photo itself lands in config/welcome.jpg|png|webp (gitignored).
 [event]
 state = "starting"        # starting | live | paused | ended
 title = ""                # e.g. "Fall Convocation"
@@ -55,7 +55,7 @@ disclaimer = ""           # e.g. "Captions are auto-generated and may not be 100
 # Direct caption output into ProPresenter over its network API (Settings ->
 # Network -> Enable Network; note the port). Read by the relay - see
 # relay/propresenter.py and SETUP.md 7a. Everything here can also be set from
-# the Settings page's "ProPresenter (direct)" panel, which writes it back here.
+# the Settings page (Outputs -> ProPresenter captions), which writes it back here.
 [propresenter]
 host = "127.0.0.1"          # the machine running ProPresenter; this one, usually
 port = 1025                 # whatever ProPresenter's Network settings show
@@ -69,7 +69,7 @@ chars_per_line = 42         # what one line of your ProPresenter text box holds
 start_enabled = false       # true = start sending as soon as the relay starts
 
 # Wall output keys (OBS, vMix, ProPresenter Web Fill). Managed from the
-# Settings page. While any key exists, a wall without a valid ?key= is
+# Settings page (Outputs -> Wall output keys). While any key exists, a wall without a valid ?key= is
 # refused, so revoking a key switches that output off. Empty = no key needed.
 [overlay]
 keys = []                   # e.g. ["obs:abc123", "propresenter:def456"]
@@ -80,17 +80,18 @@ keys = []                   # e.g. ["obs:abc123", "propresenter:def456"]
 # "auto" picks a backend this machine can actually run - apple_speech on a
 # Mac new enough for it, practice mode (mock) everywhere else - so this one
 # shipped file is right on every Mac. The setup wizard (opened
-# on first run, or /setup any time after) is where a real choice gets made
-# and written back here; the status page's picker changes it live.
+# on first run, or /setup any time after), the status page's picker and the
+# Settings page (Captions -> Caption engine) all change it live, and a real
+# engine chosen there is written back here. Practice mode (mock) is never
+# written back, so the next launch returns to the last real engine.
 backend = "auto"      # auto | mock | apple_speech | whisper
 device = ""                                        # index or name substring
 relay_url = "ws://127.0.0.1:8000/ws/source"
 mock_script = "config/mock_script.txt"
 
 # Applies after transcription, the same way on every backend. Blocked terms
-# are a plain text file, one term or short phrase per line; editable live
-# from the status page's "Keywords & profanity filter" panel, which also
-# reloads it.
+# are a plain text file, one term or short phrase per line, edited on the
+# Settings page (Captions), which also writes the profanity switch back here.
 [keywords]
 blocklist_file = "config/blocklist.txt"
 profanity_filter = true         # bleep the built-in list
@@ -120,19 +121,19 @@ silence_commit = 0.7     # seconds of quiet that commits a line; utterances are 
 # Pushes finalized captions to a YouTube Live stream's caption ingestion URL
 # (YouTube Studio -> Closed captions -> "POST captions to URL"). Read by the
 # relay, not the capture client - see README.md "Pushing captions to YouTube".
-# `url` doesn't need to be set here by hand: pasting it into the YouTube Live
-# captions box on the status page writes it into this file automatically.
+# `url` doesn't need to be set here by hand: pasting it into the Settings
+# page (Outputs -> YouTube Live captions) writes it into this file.
 # A translated language can go to its own YouTube broadcast track too - see
 # YOUTUBE_CAPTION_URL_<LANG> in .env.example - but that one is env-only, with
-# no status-page field, since it's a secondary/advanced option.
+# no field on any page, since it's a secondary/advanced option.
 [youtube]
 url = ""
 lang = "en-US"
 start_enabled = false      # true = start pushing as soon as the relay starts
 
 # AFTER the event: the relay records every committed line with timings. Press
-# "Mark video start" on the status page when the stream begins, download the
-# .srt from the Transcript & translation panel afterwards, and optionally
+# "Mark video start" on the status page's Transcript pane when the stream
+# begins, download the .srt from the same pane afterwards, and optionally
 # upload it to a video's caption track with tools/youtube_upload.py.
 
 # NDI output of the wall, for a switcher. Normally set on the Settings page
@@ -145,7 +146,9 @@ height = 1080
 fps = "29.97"               # "29.97", "30", "59.94" or "60"
 url = ""                    # a wall URL from the tuner; only its look settings are used
 
-# Optional read-only static cue thumbnails for phones. Restart after editing.
+# Optional read-only static cue thumbnails for phones. Normally set on the
+# Settings page (Audience -> ProPresenter slides on phones), which applies it
+# at once; restart after editing this file by hand.
 # See docs/PHONE-SLIDES.md before enabling; audience Look overrides are unsupported.
 [slides]
 enabled = false
@@ -159,6 +162,6 @@ approved_hosts = []          # explicit RFC1918 IPs only when using another loca
 # what makes a web app feel like a program. "browser" is an ordinary tab.
 # Needs Chrome, Edge, Brave or Chromium; a machine with only Firefox or
 # Safari falls back to a tab whatever this says. Changed from the Settings
-# page under System.
+# page (System -> How Campus Captions opens).
 [ui]
 window_mode = "app"        # app | browser

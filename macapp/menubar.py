@@ -70,10 +70,9 @@ class CampusCaptionsApp(rumps.App):
             rumps.MenuItem("About Campus Captions", callback=self.show_about),
             rumps.separator,
             rumps.MenuItem("Open Status Page", callback=self.open_status),
-            # Cmd-, is the conventional Settings/Preferences shortcut, and now
-            # that API keys, integrations, and the welcome-screen config have
-            # their own page (see viewer/settings.html), this is the one it
-            # actually belongs on - not the operate dashboard.
+            # Cmd-, is the conventional Settings/Preferences shortcut, so it
+            # belongs on the page that holds the persistent configuration
+            # (viewer/settings.html) - not the operate dashboard.
             rumps.MenuItem("Open Settings", callback=self.open_settings, key=","),
             rumps.MenuItem("Open Wall View", callback=self.open_wall),
             rumps.MenuItem("Open Phone View", callback=self.open_phone),
@@ -101,7 +100,7 @@ class CampusCaptionsApp(rumps.App):
             f"Version {app_version()}\n\n"
             "Live captioning for campus events. Runs the relay and capture "
             "client in this one menu bar app - see Open Status Page to run "
-            "an event, Open Settings for API keys and setup.\n\n"
+            "an event, Open Settings for everything that is set up once.\n\n"
             "github.com/gulfvideo/campus-captions-mac",
         )
 
@@ -166,7 +165,7 @@ def main() -> None:
             f"The wall and phone URLs have {port} in them. A ProPresenter prop or "
             f"printed QR code made for port {rcfg.port} will not connect until that "
             f"program is closed and Campus Captions is started again - or make the "
-            f"change permanent under Settings > Network and update those URLs once.")
+            f"change permanent under Settings > System > Network port and update those URLs once.")
 
     rcfg.port = port
     supervisor = embedded.Supervisor(rcfg)

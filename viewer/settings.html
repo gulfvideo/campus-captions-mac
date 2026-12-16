@@ -60,29 +60,50 @@
   .tabpanel[hidden] { display: none; }
   .tabpanel { display: flex; flex-direction: column; gap: 26px; }
 
-  /* ---- panels --------------------------------------------------------- */
+  /* ---- panels ---------------------------------------------------------
+     Every panel is the same four things in the same order: what it is (one
+     always-visible sentence), its switch or its fields, one action row, and
+     the longer explanation behind the "?". */
+  fieldset.bare { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .tab-intro { margin: 0 4px; color: var(--text-2); font-size: 15px; line-height: 1.45; }
   .panel { display: flex; flex-direction: column; gap: 8px; }
   .panel-head {
     display: flex; align-items: center; gap: 8px; margin: 0 0 0 18px;
-    color: var(--text-3); font-size: 13px; font-weight: 500;
+  }
+  .panel-head h2 {
+    margin: 0; color: var(--text-3); font-size: 13px; font-weight: 500;
     letter-spacing: 0.02em; text-transform: uppercase;
   }
-  .panel-head .badge {
-    margin-left: auto; letter-spacing: 0; text-transform: none;
-  }
-  .panel-head .badge.live { background: var(--ok-wash); color: var(--ok); }
+  .panel-head .badge { margin-left: auto; }
+  .badge.live { background: var(--ok-wash); color: var(--ok); }
   .panel-body {
     display: flex; gap: 14px; flex-wrap: wrap; align-items: start;
     background: var(--card); border-radius: var(--r-list);
     padding: 18px;
   }
-  .panel-body > .row { flex: 1 1 100%; }
+  .panel-body > .row, .panel-body > .sub-block, .panel-body > details { flex: 1 1 100%; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .sub-block { display: flex; flex-direction: column; gap: 12px; }
+  .sub-block[hidden] { display: none; }
 
   .disclosure-sub {
     color: var(--text-3); font-size: 13px; line-height: 1.45; flex: 1 1 100%;
   }
   .hint { color: var(--text-3); font-size: 13px; }
+
+  /* The action row. Save is quiet until there is something to save, then it
+     is the one blue thing in the panel; the line beside it always says when
+     a change takes effect, and turns amber or red when that changes. */
+  .actions { margin-top: 4px; }
+  .effect { flex: 1 1 220px; color: var(--text-3); font-size: 13px; line-height: 1.4; }
+  .effect.dirty { color: var(--warn); }
+  .effect.bad { color: var(--bad-soft); }
+
+  details.more > summary {
+    cursor: pointer; color: var(--text-2); font-size: 13px; font-weight: 600;
+    padding: 6px 0; width: fit-content;
+  }
+  details.more[open] > summary { margin-bottom: 10px; }
 
   /* ---- buttons --------------------------------------------------------
      Pills, like everywhere else in the app. `go` and `stop` keep their
@@ -151,6 +172,25 @@
     text-transform: uppercase; color: var(--text-3);
   }
   .subhead:first-child { margin-top: 0; }
+  .sub-block > .subhead { flex: none; margin: 0; display: flex; align-items: center; gap: 10px; }
+  .subhead .badge { letter-spacing: 0; text-transform: none; }
+
+  /* Later than the .field rules above on purpose - same specificity, so
+     order decides (see the comment at the top of this block). */
+  .field[hidden] { display: none; }
+  .field > .label { font-size: 13px; font-weight: 500; color: var(--text-2); }
+  .field > .row > input[type=text], .field > .row > input[type=password] {
+    flex: 1 1 200px; width: auto;
+  }
+  .withunit input[type=text] { width: 110px; flex: 0 0 auto; }
+  .fieldgrid.three { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; }
+  .field.end { flex: none; }
+  @media (max-width: 760px) { .fieldgrid.three { grid-template-columns: 1fr; } }
+
+  /* A tick is a choice that waits for Save; a switch (below) acts at once.
+     Two controls, so the difference is visible before anything is pressed. */
+  .tick { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; }
+  .tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 
   /* ---- switches and radios --------------------------------------------
      The checkbox itself is the switch - appearance:none and two pseudo
@@ -193,7 +233,7 @@
     content: ''; position: absolute; top: 6px; left: 6px;
     width: 8px; height: 8px; border-radius: 4px; background: #fff;
   }
-  .check:has(input[type=radio]) { flex-direction: row; gap: 10px; }
+  .check:has(input[type=radio]) { flex-direction: row; justify-content: flex-start; gap: 10px; }
 
   /* ---- help toggle ----------------------------------------------------- */
   .help-toggle {
@@ -257,16 +297,14 @@
 <header>
   <h1>Settings</h1>
   <div class="meta" id="meta">connecting to relay&hellip;</div>
-  <nav class="nav">
+  <nav class="nav" aria-label="Other pages">
     <button type="button" data-tour-start>Take the tour</button>
     <a href="/setup">Run setup again</a>
     <a href="/status">&larr; Back to status</a>
   </nav>
 </header>
 
-<nav class="tabs" id="tabs" role="tablist">
-  <button role="tab" class="tab" id="tab-event" data-tab="event"
-          aria-controls="tabpanel-event" aria-selected="false">Branding</button>
+<nav class="tabs" id="tabs" role="tablist" aria-label="Settings sections">
   <button role="tab" class="tab" id="tab-captions" data-tab="captions"
           aria-controls="tabpanel-captions" aria-selected="false">Captions</button>
   <button role="tab" class="tab" id="tab-audience" data-tab="audience"
@@ -277,418 +315,565 @@
           aria-controls="tabpanel-system" aria-selected="false">System</button>
 </nav>
 
-<div class="tabpanel" id="tabpanel-event" role="tabpanel"
-     aria-labelledby="tab-event" hidden>
-<section class="panel" id="panel-event">
-  <h2 class="panel-head">Branding
-  </h2>
-  <div class="panel-body" id="event-body">
-      <div class="disclosure-sub">
-        The look of the phone view, set once for a room or an organization. The event title and
-        messages change per event, so they live on the status page under <a href="/status">Event</a>.
-        The welcome words sit on a dark panel over the background image, so any photo keeps them
-        readable. The logo sits in a slim row above the captions while they are live. The
-        disclaimer appears once per device the first time someone opens the phone view, with a
-        dismiss button &mdash; it reappears if you change the wording, but not just because you
-        saved the field again.
-      </div>
+<!-- One fieldset round every setting, so "the relay is unreachable" is one
+     switch (see renderOffline) instead of a list of ids that is always one
+     panel behind. -->
+<fieldset class="bare" id="all-settings">
 
-      <div class="fieldgrid">
-        <div class="field wide">
-          <label for="event-disclaimer">Caption accuracy disclaimer</label>
-          <input id="event-disclaimer" type="text" autocomplete="off"
-                 placeholder="Captions are auto-generated and may not be 100% accurate.">
-          <span class="hint">Once per device, with a dismiss button. Blank disables it.</span>
-        </div>
-      </div>
-
-      <div class="subhead">Pictures</div>
-      <div class="fieldgrid">
-        <div class="field">
-          <label>Background image</label>
-          <div class="row">
-            <label class="file-label">Choose background image
-              <input id="event-image" type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden">
-            </label>
-            <button id="btn-event-image-remove" type="button">Remove</button>
-          </div>
-          <span class="hint" id="event-image-status">&mdash;</span>
-          <span class="hint">JPEG, PNG or WebP, up to 5 MB.</span>
-        </div>
-        <div class="field">
-          <label>Logo</label>
-          <div class="row">
-            <label class="file-label">Choose logo
-              <input id="event-logo" type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden">
-            </label>
-            <button id="btn-event-logo-remove" type="button">Remove</button>
-          </div>
-          <span class="hint" id="event-logo-status">&mdash;</span>
-          <span class="hint">A transparent PNG works best &mdash; readers pick their own
-            background colour.</span>
-        </div>
-        <div class="field wide">
-          <label for="event-logo-alt">Logo description for screen readers</label>
-          <input id="event-logo-alt" type="text" autocomplete="off"
-                 placeholder="Faulkner University">
-          <span class="hint">So a screen reader announces the name, not the file.</span>
-        </div>
-      </div>
-
-      <div class="row">
-        <button id="btn-event-save" class="go" type="button">Save branding</button>
-      </div>
-    </div>
-</section>
-</div>
-
+<!-- ============================ CAPTIONS ============================ -->
 <div class="tabpanel" id="tabpanel-captions" role="tabpanel"
      aria-labelledby="tab-captions" hidden>
+<p class="tab-intro">How speech becomes text: the words to get right, the words to leave out,
+  and the engine that does the listening. The microphone is chosen on the
+  <a href="/status">status page</a>, next to its level meter.</p>
+
 <section class="panel" id="panel-keyterms">
-  <h2 class="panel-head">Names &amp; terms to get right
+  <div class="panel-head"><h2>Names &amp; terms to get right</h2>
     <span class="badge" id="keyterms-badge">&mdash;</span>
-  </h2>
+  </div>
   <div class="panel-body">
-    <div class="disclosure-sub">Speakers, buildings, hymns &mdash; anything the recognizer would otherwise guess at. Type it, pick where it belongs, press Add. Whisper uses the first few dozen; the Apple backend ignores it.</div>
-    <div class="row termadd">
-      <input id="keyterms-new" type="text" autocomplete="off" spellcheck="false"
-             placeholder="e.g. Dr. Amara Vasquez" aria-label="New term">
-      <select id="keyterms-cat" class="inline" aria-label="Category"></select>
-      <button id="keyterms-add" class="go" type="button">Add</button>
+    <div class="disclosure-sub">Speakers, buildings, hymns &mdash; anything the engine would
+      otherwise guess at. Changes save as you make them.</div>
+    <div class="fieldgrid three">
+      <div class="field">
+        <label for="keyterms-new">New term</label>
+        <input id="keyterms-new" type="text" autocomplete="off" spellcheck="false"
+               placeholder="e.g. Dr. Amara Vasquez">
+      </div>
+      <div class="field">
+        <label for="keyterms-cat">Category</label>
+        <select id="keyterms-cat"></select>
+      </div>
+      <div class="field end"><button id="keyterms-add" type="button">Add</button></div>
     </div>
     <div class="termlist" id="keyterms-list"></div>
-    <div class="disclosure-sub" id="keyterms-sub">&mdash;</div>
+    <div class="disclosure-sub" id="keyterms-sub" role="status">&mdash;</div>
+    <div class="disclosure-sub help">Whisper uses the first few dozen terms. Apple on-device
+      speech ignores this list.</div>
   </div>
 </section>
 
 <section class="panel" id="panel-blocklist">
-  <h2 class="panel-head">Words to keep off the screen
+  <div class="panel-head"><h2>Words to keep off the screen</h2>
     <span class="badge" id="blocklist-badge">&mdash;</span>
-  </h2>
+  </div>
   <div class="panel-body">
-    <div class="disclosure-sub">Anything here is stripped from every caption, on every backend, after it is transcribed. Matched whole-word and case-insensitively. For ordinary strong language you do not need a list at all &mdash; use the profanity filter below.</div>
-    <div class="row termadd">
-      <input id="blocklist-new" type="text" autocomplete="off" spellcheck="false"
-             placeholder="a word or short phrase" aria-label="New term">
-      <select id="blocklist-cat" class="inline" aria-label="Category"></select>
-      <button id="blocklist-add" class="go" type="button">Add</button>
+    <div class="disclosure-sub">Removed from every caption, on every engine. Changes save as
+      you make them.</div>
+    <div class="fieldgrid three">
+      <div class="field">
+        <label for="blocklist-new">New word or phrase</label>
+        <input id="blocklist-new" type="text" autocomplete="off" spellcheck="false"
+               placeholder="a word or short phrase">
+      </div>
+      <div class="field">
+        <label for="blocklist-cat">Category</label>
+        <select id="blocklist-cat"></select>
+      </div>
+      <div class="field end"><button id="blocklist-add" type="button">Add</button></div>
     </div>
     <label class="check"><input type="checkbox" id="blocklist-reveal">
       Show the list</label>
     <div class="termlist" id="blocklist-list"></div>
-    <div class="disclosure-sub" id="blocklist-sub">&mdash;</div>
+    <div class="disclosure-sub" id="blocklist-sub" role="status">&mdash;</div>
+    <div class="disclosure-sub help">Matched as whole words, ignoring capitals. For ordinary
+      strong language you do not need a list at all &mdash; use the profanity filter below.</div>
   </div>
 </section>
 
 <section class="panel" id="panel-keywords">
-  <h2 class="panel-head">Profanity filter
+  <div class="panel-head"><h2>Profanity filter</h2>
     <span class="badge" id="keywords-badge">&mdash;</span>
-  </h2>
+  </div>
   <div class="panel-body" id="keywords-body">
-      <div class="disclosure-sub">
-        Bleeps common strong language with no list to maintain. Words that are
-        ordinary in a sermon &mdash; <code>hell</code>, <code>damn</code>, and
-        <code>ass</code> as in the animal &mdash; are deliberately not filtered.
-      </div>
-      <div class="row">
-        <button id="btn-profanity-enable" class="go">Enable profanity filter</button>
-        <button id="btn-profanity-disable" class="stop">Disable profanity filter</button>
-        <button id="btn-keyterms" type="button">Reload both lists</button>
-      </div>
-      <div class="disclosure-sub" id="keywords-sub">&mdash;</div>
+    <label class="check"><input type="checkbox" id="profanity-on">
+      Bleep strong language</label>
+    <div class="disclosure-sub" id="keywords-sub" role="status">&mdash;</div>
+    <div class="disclosure-sub help">
+      No list to maintain. Words that are ordinary in a sermon &mdash; <code>hell</code>,
+      <code>damn</code>, and <code>ass</code> as in the animal &mdash; are deliberately not
+      filtered. The switch takes effect straight away and is remembered.
     </div>
+    <details class="more">
+      <summary>Advanced</summary>
+      <div class="row">
+        <button id="btn-keyterms" type="button">Reload word lists from disk</button>
+        <span class="hint">Only needed after editing <code>keyterms.txt</code> or
+          <code>blocklist.txt</code> by hand. Lists edited on this page are already in use.</span>
+      </div>
+    </details>
+  </div>
 </section>
 
-<section class="panel" id="panel-whisper">
-  <h2 class="panel-head">Whisper speech model
-    <span class="badge" id="whisper-badge">&mdash;</span>
-  </h2>
-  <div class="panel-body" id="whisper-body">
+<section class="panel" id="panel-engine">
+  <div class="panel-head"><h2>Caption engine</h2>
+    <span class="badge" id="engine-badge">&mdash;</span>
+  </div>
+  <div class="panel-body" id="engine-body">
+    <div class="fieldgrid">
+      <div class="field">
+        <label for="engine-select">Engine</label>
+        <select id="engine-select" disabled>
+          <option value="">Waiting for the capture client&hellip;</option>
+        </select>
+        <span class="hint">Changes straight away and is remembered. The same choice as
+          &ldquo;Caption engine&rdquo; on the status page.</span>
+      </div>
+    </div>
+    <div class="disclosure-sub" id="engine-sub" role="status">&mdash;</div>
+    <div id="whisper-body" class="sub-block">
+      <h3 class="subhead">Whisper speech model <span class="badge" id="whisper-badge">&mdash;</span></h3>
+      <div class="disclosure-sub" id="whisper-sub" role="status">&mdash;</div>
       <div class="row">
         <button id="btn-whisper-download" type="button">Download the model</button>
       </div>
-      <div class="disclosure-sub" id="whisper-sub">&mdash;</div>
     </div>
+    <div class="disclosure-sub help">Only the engines this computer can run are listed.
+      <b>Apple on-device speech</b> needs macOS 26 or newer. <b>Whisper</b> needs a one-time
+      model download. <b>Practice mode</b> replays a script with no microphone, for rehearsing
+      &mdash; it is never remembered, so the next launch goes back to a real engine.</div>
+  </div>
 </section>
 
 <section class="panel" id="panel-tuning">
-  <h2 class="panel-head">Recognition tuning
+  <div class="panel-head"><h2>Engine fine-tuning</h2>
     <span class="badge" id="tuning-badge">&mdash;</span>
-  </h2>
+  </div>
   <div class="panel-body">
-    <div class="disclosure-sub">
-      Defaults are good for a lecture or a service. Changes apply straight away
-      &mdash; an open caption stream is closed and reopened to pick them up. Each
-      setting only affects the backend it belongs to, so the ones for a backend
-      you do not use can be ignored.
-    </div>
+    <div class="disclosure-sub">The defaults suit a lecture or a service. Only the settings
+      for the engine in use are shown.</div>
 
-    <div class="subhead">Whisper</div>
-    <div class="fieldgrid">
-      <div class="field">
-        <label for="wh-compute">Compute type</label>
-        <select id="wh-compute"></select>
-        <span class="hint">int8 is fastest on a CPU; the float types need a GPU.</span>
-      </div>
-      <div class="field">
-        <label for="wh-interim">Rewrite the live line every</label>
-        <div class="withunit">
-          <input id="wh-interim" type="number" min="0.2" max="5" step="0.1">
-          <span class="unit">seconds</span>
+    <div id="tuning-whisper" class="sub-block">
+      <h3 class="subhead">Whisper</h3>
+      <div class="fieldgrid">
+        <div class="field">
+          <label for="wh-interim">Rewrite the live line every</label>
+          <div class="withunit">
+            <input id="wh-interim" type="number" min="0.2" max="5" step="0.1">
+            <span class="unit">seconds</span>
+          </div>
+          <span class="hint">How often the in-progress line is redrawn. 0.2 to 5.
+            <b>Default 0.9.</b></span>
         </div>
-        <span class="hint">How often the in-progress line is redrawn.
-          <b>Default 0.9.</b></span>
-      </div>
-      <div class="field">
-        <label for="wh-silence">Finish a sentence after</label>
-        <div class="withunit">
-          <input id="wh-silence" type="number" min="0.2" max="5" step="0.1">
-          <span class="unit">seconds of silence</span>
+        <div class="field">
+          <label for="wh-silence">Finish a sentence after</label>
+          <div class="withunit">
+            <input id="wh-silence" type="number" min="0.2" max="5" step="0.1">
+            <span class="unit">seconds of silence</span>
+          </div>
+          <span class="hint">How long a pause ends a line. 0.2 to 5. <b>Default 0.7.</b></span>
         </div>
-        <span class="hint">How long a pause ends a line. <b>Default 0.7.</b></span>
+      </div>
+      <details class="more">
+        <summary>Advanced</summary>
+        <div class="fieldgrid">
+          <div class="field">
+            <label for="wh-compute">Compute type</label>
+            <select id="wh-compute"></select>
+            <span class="hint">Leave on the default unless this computer has a supported
+              graphics card: the float types need one.</span>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div id="tuning-apple" class="sub-block">
+      <h3 class="subhead">Apple on-device speech</h3>
+      <div class="fieldgrid">
+        <div class="field">
+          <label for="apple-locale">Language spoken in the room</label>
+          <input id="apple-locale" type="text" spellcheck="false" placeholder="en-US"
+                 autocomplete="off">
+          <span class="hint">A language code such as <code>en-US</code> or <code>es-MX</code>.
+            macOS downloads each one the first time it is used. <b>Default en-US.</b></span>
+        </div>
       </div>
     </div>
 
-    <div class="subhead">Apple on-device speech</div>
-    <div class="fieldgrid">
-      <div class="field">
-        <label for="apple-locale">Spoken language</label>
-        <input id="apple-locale" type="text" spellcheck="false" placeholder="en-US">
-        <span class="hint">The language macOS recognises. Each one downloads a model
-          the first time it is used. <b>Default en-US.</b></span>
-      </div>
-    </div>
-
-    <div class="row">
-      <button id="btn-tuning-save" class="go" type="button">Save &amp; apply</button>
-      <button id="btn-tuning-revert" type="button">Revert</button>
-      <span class="disclosure-sub" id="tuning-sub" style="flex:1 1 auto">&mdash;</span>
+    <div class="row actions">
+      <button id="btn-tuning-save" type="button">Save</button>
+      <button id="btn-tuning-discard" type="button" disabled>Discard changes</button>
+      <span class="effect" id="tuning-effect" role="status"></span>
     </div>
   </div>
 </section>
 </div>
 
+<!-- ============================ AUDIENCE ============================ -->
 <div class="tabpanel" id="tabpanel-audience" role="tabpanel"
      aria-labelledby="tab-audience" hidden>
+<p class="tab-intro">What attendees get on their own phones. The event title and the welcome
+  and pause messages change with each event, so they are on the status page under
+  <a href="/status">Event</a>.</p>
+
+<section class="panel" id="panel-event">
+  <div class="panel-head"><h2>Phone view branding</h2></div>
+  <div class="panel-body" id="event-body">
+      <div class="disclosure-sub">The look of the phone view, set once for a room or an
+        organization.</div>
+      <div class="fieldgrid">
+        <div class="field wide">
+          <label for="event-disclaimer">Caption accuracy disclaimer</label>
+          <input id="event-disclaimer" type="text" autocomplete="off" maxlength="300"
+                 placeholder="Captions are auto-generated and may not be 100% accurate.">
+          <span class="hint">Shown once per device, with a dismiss button. Leave blank for
+            none.</span>
+        </div>
+        <div class="field wide">
+          <label for="event-logo-alt">Logo description for screen readers</label>
+          <input id="event-logo-alt" type="text" autocomplete="off" maxlength="120"
+                 placeholder="The name of your organization">
+          <span class="hint">So a screen reader announces the name, not the file.</span>
+        </div>
+      </div>
+      <div class="row actions">
+        <button id="btn-event-save" type="button">Save</button>
+        <button id="btn-event-discard" type="button" disabled>Discard changes</button>
+        <span class="effect" id="event-effect" role="status"></span>
+      </div>
+
+      <h3 class="subhead">Pictures</h3>
+      <div class="disclosure-sub">A picture is saved, and phones show it, as soon as you
+        choose it.</div>
+      <div class="fieldgrid">
+        <div class="field">
+          <span class="label" id="event-image-label">Background image</span>
+          <div class="row">
+            <label class="file-label">Choose background image
+              <input id="event-image" type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden">
+            </label>
+            <button id="btn-event-image-remove" type="button"
+                    aria-label="Remove background image">Remove</button>
+          </div>
+          <span class="hint" id="event-image-status" role="status">&mdash;</span>
+          <span class="hint">JPEG, PNG or WebP, up to 5 MB.</span>
+        </div>
+        <div class="field">
+          <span class="label" id="event-logo-label">Logo</span>
+          <div class="row">
+            <label class="file-label">Choose logo
+              <input id="event-logo" type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden">
+            </label>
+            <button id="btn-event-logo-remove" type="button"
+                    aria-label="Remove logo">Remove</button>
+          </div>
+          <span class="hint" id="event-logo-status" role="status">&mdash;</span>
+          <span class="hint">A transparent PNG works best &mdash; readers pick their own
+            background colour.</span>
+        </div>
+      </div>
+      <div class="disclosure-sub help">
+        The welcome words sit on a dark panel over the background image, so any photo keeps
+        them readable. The logo sits in a slim row above the captions while they are live. The
+        disclaimer reappears if you change its wording, but not just because you saved the
+        field again.
+      </div>
+    </div>
+</section>
+
 <section class="panel" id="panel-translation">
-  <h2 class="panel-head">Translation
+  <div class="panel-head"><h2>Translation</h2>
     <span class="badge" id="translation-badge">&mdash;</span>
-  </h2>
+  </div>
   <div class="panel-body" id="translation-body">
-      <div class="disclosure-sub" id="translation-sub">&mdash;</div>
-      <div class="disclosure-sub" id="lang-grid-label">Translate into:</div>
+      <div class="disclosure-sub" id="translation-sub" role="status">&mdash;</div>
+      <div class="disclosure-sub" id="lang-grid-label">Languages phones can choose:</div>
       <div class="langgrid" id="lang-grid" role="group" aria-labelledby="lang-grid-label"></div>
-      <div class="row">
+      <div class="row actions">
         <button id="btn-translation-save" type="button">Save</button>
+        <button id="btn-translation-discard" type="button" disabled>Discard changes</button>
+        <span class="effect" id="translation-effect" role="status"></span>
       </div>
       <div class="disclosure-sub help" id="translation-hint">
         Translation runs on this Mac with no account. A language it has not downloaded yet is
         added under <b>System Settings &rarr; General &rarr; Language &amp; Region &rarr; Translation
-        Languages</b>. Tick the languages to translate into, then Save &mdash; no restart needed.
+        Languages</b>. Each language ticked here is translated for every caption, so untick
+        the ones nobody needs.
       </div>
     </div>
 </section>
 
 <section class="panel" id="panel-slides">
-  <h2 class="panel-head">Slides + Captions
+  <div class="panel-head"><h2>ProPresenter slides on phones</h2>
     <span class="badge" id="slides-badge">&mdash;</span>
-  </h2>
+  </div>
   <div class="panel-body" id="slides-body">
-      <label class="check"><input id="slides-enabled" type="checkbox">Share ProPresenter slides with attendees</label>
-      <div class="row">
-        <label for="slides-host">ProPresenter IP address</label>
-        <input id="slides-host" type="text" autocomplete="off" spellcheck="false" placeholder="127.0.0.1">
-      </div>
-      <div class="row">
-        <label for="slides-port">API port</label>
-        <input id="slides-port" type="text" inputmode="numeric" style="flex:0 1 110px">
-        <label for="slides-screen">Audience screen number</label>
-        <input id="slides-screen" type="text" inputmode="numeric" style="flex:0 1 90px" aria-describedby="slides-help">
-      </div>
-      <label class="check"><input id="slides-allow-lan" type="checkbox">Allow connecting to another computer on the local network</label>
-      <div class="row"><button id="btn-slides-save" type="button">Save and apply</button></div>
+      <label class="check"><input id="slides-enabled" type="checkbox">Show the current ProPresenter slide on phones</label>
       <div class="disclosure-sub" id="slides-status" role="status" aria-live="polite">&mdash;</div>
+      <div class="fieldgrid">
+        <div class="field">
+          <label for="slides-where">ProPresenter runs on</label>
+          <select id="slides-where">
+            <option value="here">This Mac</option>
+            <option value="lan">Another computer on this network</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="slides-host">ProPresenter IP address</label>
+          <input id="slides-host" type="text" autocomplete="off" spellcheck="false" placeholder="127.0.0.1">
+          <span class="hint">127.0.0.1 for this Mac; otherwise the other computer&rsquo;s
+            address on the booth network, as numbers.</span>
+        </div>
+        <div class="field">
+          <label for="slides-port">Network port</label>
+          <input id="slides-port" type="text" inputmode="numeric" autocomplete="off">
+          <span class="hint">Shown in ProPresenter under Settings &rarr; Network. 1 to 65535.</span>
+        </div>
+        <div class="field">
+          <label for="slides-screen">Audience screen number</label>
+          <input id="slides-screen" type="text" inputmode="numeric" autocomplete="off">
+          <span class="hint">1 is the first screen in the current Look. 1 to 32.</span>
+        </div>
+      </div>
+      <div class="row actions">
+        <button id="btn-slides-save" type="button">Save</button>
+        <button id="btn-slides-discard" type="button" disabled>Discard changes</button>
+        <span class="effect" id="slides-effect" role="status"></span>
+      </div>
       <div class="disclosure-sub help" id="slides-help">
-        This reads slides <i>from</i> ProPresenter for attendees' phones. Sending captions <i>to</i>
-ProPresenter is the separate <b>Outputs &rarr; ProPresenter (direct)</b> panel.
-Enable Network/API access in ProPresenter and enter its displayed port.
-        Use 127.0.0.1 when ProPresenter runs on this same computer. To reach a different
-        machine on the booth network, enter its private IP address and tick the local
-        network box. Screen 1 is the first screen in the current Look.
-        Enable audience output and that screen's Slide layer, then trigger a slide in Show view.
-        Sharing starts during a live event. Attendees choose Aa &rarr; Slides + Captions on their phones.
-        Static slide previews only; video, animations, and combined audience layers are not reproduced.
-        Saving applies immediately and is remembered after restarting Campus Captions.
+        This reads slides <i>from</i> ProPresenter for attendees&rsquo; phones. Sending captions
+        <i>to</i> ProPresenter is the separate <a href="#outputs">Outputs &rarr; ProPresenter
+        captions</a> panel, with its own address.
+        In ProPresenter, enable Network under Settings and note the port. Enable audience
+        output and that screen&rsquo;s Slide layer, then trigger a slide in Show view.
+        Sharing starts during a live event. Attendees choose Aa &rarr; Slides + Captions on
+        their phones. Static slide previews only; video, animations, and combined audience
+        layers are not reproduced.
       </div>
     </div>
 </section>
 </div>
 
+<!-- ============================ OUTPUTS ============================ -->
 <div class="tabpanel" id="tabpanel-outputs" role="tabpanel"
      aria-labelledby="tab-outputs" hidden>
+<p class="tab-intro">Where captions go besides phones. Each output has its own switch and is
+  off until you turn it on. The look of the wall is set in the
+  <a href="/tune">wall tuner</a>.</p>
+
+<section class="panel" id="panel-keys">
+  <div class="panel-head"><h2>Wall output keys</h2>
+    <span class="badge" id="keys-badge">&mdash;</span>
+  </div>
+  <div class="panel-body" id="keys-body">
+      <div class="disclosure-sub">One wall address per output &mdash; OBS, vMix, a ProPresenter
+        Web Fill &mdash; so one can be switched off without touching the others. Creating or
+        revoking a key takes effect straight away.</div>
+      <div id="keys-list" style="flex:1 1 100%"></div>
+      <div class="fieldgrid three">
+        <div class="field">
+          <label for="key-name">Name for a new key</label>
+          <input id="key-name" type="text" autocomplete="off" spellcheck="false" maxlength="32"
+                 placeholder="e.g. obs or propresenter">
+        </div>
+        <div class="field end"><button id="btn-key-create" type="button">Create key</button></div>
+      </div>
+      <div class="disclosure-sub help">
+        While any key exists, a wall address without a valid <code>?key=</code> is refused, so
+        revoking a key blanks that output without editing every scene and prop. With no keys,
+        the plain wall address works for everyone. The tuner builds addresses with the key
+        included. Phones are never affected.
+      </div>
+    </div>
+</section>
+
 <section class="panel" id="panel-pp">
-  <h2 class="panel-head">ProPresenter (direct)
+  <div class="panel-head"><h2>ProPresenter captions</h2>
     <span class="badge" id="pp-badge">&mdash;</span>
-  </h2>
+  </div>
   <div class="panel-body" id="pp-body">
-      <div class="row">
-        <input id="pp-host" type="text" autocomplete="off" spellcheck="false"
-               placeholder="ProPresenter address, e.g. 127.0.0.1" style="flex:1 1 220px">
-        <input id="pp-port" type="text" inputmode="numeric" autocomplete="off"
-               placeholder="Port" style="flex:0 1 110px">
-        <select id="pp-surface" class="inline" aria-label="Caption surface">
-          <option value="stage_message">Stage message</option>
-          <option value="message">Message with a text token</option>
-        </select>
+      <label class="check"><input id="pp-enabled" type="checkbox">Send captions to ProPresenter</label>
+      <div class="disclosure-sub" id="pp-sub" role="status">&mdash;</div>
+      <div class="fieldgrid">
+        <div class="field">
+          <label for="pp-host">ProPresenter address</label>
+          <input id="pp-host" type="text" autocomplete="off" spellcheck="false"
+                 placeholder="127.0.0.1">
+          <span class="hint">127.0.0.1 when ProPresenter runs on this Mac.</span>
+        </div>
+        <div class="field">
+          <label for="pp-port">Network port</label>
+          <input id="pp-port" type="text" inputmode="numeric" autocomplete="off"
+                 placeholder="1025">
+          <span class="hint">Shown in ProPresenter under Settings &rarr; Network. 1 to 65535.</span>
+        </div>
+        <div class="field">
+          <label for="pp-surface">Show captions in</label>
+          <select id="pp-surface">
+            <option value="stage_message">A stage message</option>
+            <option value="message">A message with a text token</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="pp-language">Caption language</label>
+          <select id="pp-language"><option value="">Room language</option></select>
+          <span class="hint">Other languages appear once they are ticked under Audience
+            &rarr; Translation.</span>
+        </div>
+        <div class="field" data-pp-message>
+          <label for="pp-message">Message name in ProPresenter</label>
+          <input id="pp-message" type="text" autocomplete="off" spellcheck="false"
+                 placeholder="Live Captions">
+        </div>
+        <div class="field" data-pp-message>
+          <label for="pp-token">Token name</label>
+          <input id="pp-token" type="text" autocomplete="off" spellcheck="false"
+                 placeholder="Caption">
+        </div>
+        <div class="field">
+          <label for="pp-reveal">Captions arrive</label>
+          <select id="pp-reveal">
+            <option value="line">A sentence at a time</option>
+            <option value="word">Word by word</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="pp-chars">Characters per line</label>
+          <div class="withunit">
+            <input id="pp-chars" type="text" inputmode="numeric" autocomplete="off"
+                   placeholder="42">
+            <span class="unit">characters</span>
+          </div>
+          <span class="hint">What one line of your ProPresenter text box holds. 12 to 120.
+            <b>Default 42.</b></span>
+        </div>
       </div>
-      <div class="row" id="pp-message-row">
-        <input id="pp-message" type="text" autocomplete="off" spellcheck="false"
-               placeholder="Message name in ProPresenter, e.g. Live Captions" style="flex:1 1 260px">
-        <input id="pp-token" type="text" autocomplete="off" spellcheck="false"
-               placeholder="Token name, e.g. Caption" style="flex:0 1 220px">
-      </div>
-      <div class="row">
-        <input id="pp-language" type="text" autocomplete="off" spellcheck="false"
-               placeholder="Language stream (blank = room language), e.g. es" style="flex:0 1 320px">
-        <select id="pp-reveal" class="inline" aria-label="How captions arrive">
-          <option value="line">Line by line</option>
-          <option value="word">Word by word</option>
-        </select>
-        <input id="pp-chars" type="text" inputmode="numeric" autocomplete="off"
-               placeholder="Characters per line, e.g. 42" style="flex:0 1 200px">
-      </div>
-      <div class="row">
+      <div class="row actions">
         <button id="btn-pp-save" type="button">Save</button>
+        <button id="btn-pp-discard" type="button" disabled>Discard changes</button>
         <button id="btn-pp-probe" type="button">Test connection</button>
-        <button id="btn-pp-enable" class="go">Enable</button>
-        <button id="btn-pp-disable" class="stop">Disable</button>
-        <button id="btn-pp-clear" type="button">Clear surface</button>
+        <button id="btn-pp-clear" type="button">Clear the caption in ProPresenter</button>
+        <span class="effect" id="pp-effect" role="status"></span>
       </div>
-      <div class="disclosure-sub" id="pp-sub">&mdash;</div>
       <div class="disclosure-sub help" id="pp-hint">
-        This sends captions <i>to</i> ProPresenter. Showing its slides on attendees' phones is the
-separate <b>Audience &rarr; Slides + Captions</b> panel.
-In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note the port.
-        <b>Stage message</b> needs a stage layout with a Stage Message element on the screen that
-        should show captions. <b>Message</b> needs a Message with the name above and one text token
-        with the token name above &mdash; you design its look in ProPresenter; nothing else in the
-        library is touched. Keep the Web Fill prop (wall URL) as the fallback.
-        <b>Line by line</b> changes the surface once per finished sentence; <b>word by word</b>
-        also sends the in-progress text, which is current but redraws the box under the reader.
-        Captions are wrapped to at most two lines here, because ProPresenter reflows and shrinks
-        whatever it is handed &mdash; set <b>characters per line</b> to what one line of your text
-        box actually holds, and anything longer is shown as two lines and then paged.
+        This sends captions <i>to</i> ProPresenter. Showing its slides on attendees&rsquo; phones is
+        the separate <a href="#audience">Audience &rarr; ProPresenter slides on phones</a>
+        panel, with its own address.
+        In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note the port.
+        <b>A stage message</b> needs a stage layout with a Stage Message element on the screen
+        that should show captions. <b>A message</b> needs a Message with the name above and one
+        text token with the token name above &mdash; you design its look in ProPresenter;
+        nothing else in the library is touched. Keep the Web Fill prop (a wall address) as the
+        fallback.
+        <b>A sentence at a time</b> changes the text once per finished sentence; <b>word by
+        word</b> also sends the in-progress text, which is current but redraws the box under
+        the reader. Captions are wrapped to at most two lines, because ProPresenter reflows and
+        shrinks whatever it is handed; anything longer is shown as two lines and then paged.
         See SETUP.md 7a.
       </div>
     </div>
 </section>
 
 <section class="panel" id="panel-ndi">
-  <h2 class="panel-head">NDI&reg; output
+  <div class="panel-head"><h2>NDI&reg; output</h2>
     <span class="badge" id="ndi-badge">&mdash;</span>
-  </h2>
+  </div>
   <div class="panel-body" id="ndi-body">
-      <div class="disclosure-sub">
-        Sends the wall as an NDI source called <b>Campus Captions</b>, for a switcher to key over
-        video. Off unless you turn it on here, and it uses no processing power while off.
-      </div>
-      <div class="row">
-        <button id="btn-ndi-toggle" type="button">Turn NDI output on</button>
-      </div>
+      <label class="check"><input id="ndi-enabled" type="checkbox">Send the wall as an NDI source</label>
       <div class="disclosure-sub" id="ndi-status" role="status" aria-live="polite">&mdash;</div>
-      <div class="row">
-        <label for="ndi-key">Key</label>
-        <select id="ndi-key" class="inline">
-          <option value="alpha">Alpha &mdash; transparent background</option>
-          <option value="green">Green &mdash; solid green background</option>
-        </select>
-        <label for="ndi-fps">Frame rate</label>
-        <select id="ndi-fps" class="inline"></select>
+      <div class="fieldgrid">
+        <div class="field">
+          <label for="ndi-key">Background</label>
+          <select id="ndi-key">
+            <option value="alpha">Transparent (alpha key)</option>
+            <option value="green">Solid green (chroma key)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="ndi-fps">Frame rate</label>
+          <select id="ndi-fps"></select>
+        </div>
+        <div class="field">
+          <label for="ndi-size">Resolution</label>
+          <select id="ndi-size">
+            <option value="1280x720">1280 &times; 720</option>
+            <option value="1920x1080">1920 &times; 1080</option>
+            <option value="3840x2160">3840 &times; 2160</option>
+            <option value="custom">Custom&hellip;</option>
+          </select>
+        </div>
+        <div class="field ndi-custom">
+          <label for="ndi-width">Custom width and height</label>
+          <div class="withunit">
+            <input id="ndi-width" type="text" inputmode="numeric" autocomplete="off"
+                   aria-label="Custom width in pixels">
+            <span class="unit">&times;</span>
+            <input id="ndi-height" type="text" inputmode="numeric" autocomplete="off"
+                   aria-label="Custom height in pixels">
+            <span class="unit">pixels</span>
+          </div>
+        </div>
+        <div class="field wide">
+          <label for="ndi-url">Wall look</label>
+          <input id="ndi-url" type="text" autocomplete="off" spellcheck="false" maxlength="2000"
+                 placeholder="Leave blank for the default look"
+                 aria-describedby="ndi-url-hint">
+          <span class="hint" id="ndi-url-hint">Paste a wall address copied from the
+            <a href="/tune">wall tuner</a>. Only its look settings are used &mdash; the feed
+            always comes from this Mac.</span>
+        </div>
       </div>
-      <div class="row">
-        <label for="ndi-size">Resolution</label>
-        <select id="ndi-size" class="inline">
-          <option value="1280x720">1280 &times; 720</option>
-          <option value="1920x1080">1920 &times; 1080</option>
-          <option value="3840x2160">3840 &times; 2160</option>
-          <option value="custom">Custom&hellip;</option>
-        </select>
-        <label for="ndi-width" class="ndi-custom">Width</label>
-        <input id="ndi-width" class="ndi-custom" type="text" inputmode="numeric" style="flex:0 1 90px">
-        <label for="ndi-height" class="ndi-custom">Height</label>
-        <input id="ndi-height" class="ndi-custom" type="text" inputmode="numeric" style="flex:0 1 90px">
+      <div class="row actions">
+        <button id="btn-ndi-update" type="button">Update output</button>
+        <button id="btn-ndi-discard" type="button" disabled>Discard changes</button>
+        <span class="effect" id="ndi-effect" role="status"></span>
       </div>
-      <div class="row">
-        <label for="ndi-url">Wall look</label>
-        <input id="ndi-url" type="text" autocomplete="off" spellcheck="false" maxlength="2000"
-               placeholder="Paste a wall URL from the tuner, or leave blank for the default look"
-               aria-describedby="ndi-help">
-      </div>
-      <div class="row"><button id="btn-ndi-update" type="button">Update output</button></div>
-      <div class="disclosure-sub help" id="ndi-help">
-        Nothing above changes a running feed until you press <b>Update output</b>. The feed then
-        holds its last picture for a moment and cuts to the new one; the NDI source itself never
-        drops. Only the look settings of a pasted URL are used &mdash; the feed always comes from
-        this Mac.<br>
+      <div class="disclosure-sub" id="ndi-legal">
         NDI output needs the free NDI runtime, which is not part of Campus Captions.
         <a id="ndi-download" href="http://ndi.link/NDIRedistV6Apple" target="_blank" rel="noopener">Download
         the NDI runtime</a> &middot; <a href="https://ndi.video" target="_blank" rel="noopener">ndi.video</a><br>
         NDI&reg; is a registered trademark of Vizrt NDI AB.
       </div>
-    </div>
-</section>
-
-<section class="panel" id="panel-keys">
-  <h2 class="panel-head">Wall output keys &mdash; OBS, vMix, Web Fill
-    <span class="badge" id="keys-badge">&mdash;</span>
-  </h2>
-  <div class="panel-body" id="keys-body">
-      <div class="disclosure-sub">
-        One key per output. While any key exists, a wall URL without a valid <code>?key=</code> is
-        refused, so revoking a key switches that output off without editing every scene and prop.
-        With no keys, the plain wall URL works for everyone, as before. The tuner builds URLs with
-        the key included. Phones are never affected.
-      </div>
-      <div id="keys-list" style="flex:1 1 100%"></div>
-      <div class="row">
-        <input id="key-name" type="text" autocomplete="off" spellcheck="false" maxlength="32"
-               placeholder="Name for a new key, e.g. obs or propresenter" style="flex:0 1 320px">
-        <button id="btn-key-create" type="button">Create key</button>
+      <div class="disclosure-sub help" id="ndi-help">
+        The source is called <b>Campus Captions</b>, for a switcher to key over video. It uses
+        no processing power while off. Nothing above changes a running feed until you press
+        <b>Update output</b>. The feed then holds its last picture for a moment and cuts to
+        the new one; the NDI source itself never drops.
       </div>
     </div>
 </section>
 
 <section class="panel" id="panel-youtube">
-  <h2 class="panel-head">YouTube Live captions
+  <div class="panel-head"><h2>YouTube Live captions</h2>
     <span class="badge" id="youtube-badge">&mdash;</span>
-  </h2>
+  </div>
   <div class="panel-body" id="youtube-body">
-      <div class="row">
-        <input id="youtube-url" type="password" autocomplete="off" spellcheck="false"
-               placeholder="Paste the Captions ingestion URL from YouTube Studio">
-        <button id="btn-youtube-show" type="button">Show</button>
-        <button id="btn-youtube-save" type="button">Save</button>
-        <button id="btn-youtube-enable" class="go">Enable</button>
-        <button id="btn-youtube-disable" class="stop">Disable</button>
+      <label class="check"><input id="youtube-enabled" type="checkbox">Send captions to the YouTube broadcast</label>
+      <div class="disclosure-sub" id="youtube-sub" role="status">&mdash;</div>
+      <div class="fieldgrid">
+        <div class="field wide">
+          <label for="youtube-url">Captions ingestion URL</label>
+          <div class="row">
+            <input id="youtube-url" type="password" autocomplete="off" spellcheck="false"
+                   placeholder="Paste the Captions ingestion URL from YouTube Studio">
+            <button id="btn-youtube-show" type="button" aria-pressed="false"
+                    aria-label="Show the ingestion URL">Show</button>
+          </div>
+          <span class="hint">From YouTube Studio: set the broadcast&rsquo;s captions to
+            &ldquo;POST captions to URL&rdquo;. Treat it like a password &mdash; anyone with
+            it can write captions onto the broadcast. Save it blank to remove it.</span>
+        </div>
       </div>
-      <div class="disclosure-sub" id="youtube-sub">&mdash;</div>
+      <div class="row actions">
+        <button id="btn-youtube-save" type="button">Save</button>
+        <button id="btn-youtube-discard" type="button" disabled>Discard changes</button>
+        <span class="effect" id="youtube-effect" role="status"></span>
+      </div>
     </div>
 </section>
 </div>
 
+<!-- ============================ SYSTEM ============================ -->
 <div class="tabpanel" id="tabpanel-system" role="tabpanel"
      aria-labelledby="tab-system" hidden>
+<p class="tab-intro">This Mac and its network: set once, then left alone. The configuration
+  and log folders open from the Campus Captions menu bar icon.</p>
+
 <section class="panel" id="panel-window">
-  <h2 class="panel-head">How Campus Captions opens
+  <div class="panel-head"><h2 id="window-head">How Campus Captions opens</h2>
     <span class="badge" id="window-badge">&mdash;</span>
-  </h2>
-  <div class="panel-body">
-    <div class="disclosure-sub">
-      The status page, settings and the wall and phone views are web pages,
-      but this is a program &mdash; so by default they open in their own
-      window with no address bar and no tabs, and it gets its own entry in
-      the taskbar or Dock.
-    </div>
+  </div>
+  <div class="panel-body" role="radiogroup" aria-labelledby="window-head">
     <label class="check" style="flex:1 1 100%">
       <input type="radio" name="window-mode" value="app" id="window-app">
       <span>Its own window &mdash; looks and behaves like an app</span>
@@ -697,78 +882,110 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
       <input type="radio" name="window-mode" value="browser" id="window-browser">
       <span>A normal browser tab</span>
     </label>
-    <div class="disclosure-sub" id="window-sub">&mdash;</div>
+    <div class="disclosure-sub" id="window-sub" role="status">&mdash;</div>
+    <div class="disclosure-sub help">
+      The status page, settings and the wall and phone views are web pages, but this is a
+      program &mdash; so by default they open in their own window with no address bar and no
+      tabs, and it gets its own entry in the Dock.
+    </div>
   </div>
 </section>
 
 <section class="panel" id="panel-network">
-  <h2 class="panel-head">Network &mdash; relay port
+  <div class="panel-head"><h2>Network port</h2>
     <span class="badge" id="network-badge">&mdash;</span>
-  </h2>
+  </div>
   <div class="panel-body" id="network-body">
-      <div class="row">
-        <input id="relay-port" type="text" inputmode="numeric" autocomplete="off"
-               placeholder="Port, e.g. 8000" style="flex:0 1 180px">
-        <button id="btn-port-save" type="button">Save and restart on it</button>
+      <div class="disclosure-sub" id="network-sub" role="status">&mdash;</div>
+      <div class="fieldgrid">
+        <div class="field">
+          <label for="relay-port">Port</label>
+          <input id="relay-port" type="text" inputmode="numeric" autocomplete="off"
+                 placeholder="8000">
+          <span class="hint">1024 to 65535. <b>Default 8000.</b></span>
+        </div>
       </div>
-      <div class="disclosure-sub" id="network-sub">&mdash;</div>
-      <div class="disclosure-sub">
-        If another program already has the configured port when Campus Captions starts, it starts on
-        the next free one for that session and tells you. Saving a port here makes it permanent: the
-        relay restarts on it straight away, the capture client follows, and this page moves with it.
-        The wall and phone URLs and the printed QR code carry the port, so a ProPresenter prop, an OBS
-        scene, or a poster made for the old port needs updating once.
+      <div class="row actions">
+        <button id="btn-port-save" type="button">Save and restart</button>
+        <button id="btn-port-discard" type="button" disabled>Discard changes</button>
+        <span class="effect" id="port-effect" role="status"></span>
+      </div>
+      <div class="disclosure-sub help">
+        If another program already has this port when Campus Captions starts, it starts on the
+        next free one for that session and tells you. Saving a port here makes it permanent.
+        The wall and phone addresses and the printed QR code carry the port, so a ProPresenter
+        prop, an OBS scene, or a poster made for the old port needs updating once.
       </div>
     </div>
 </section>
 
 <section class="panel" id="panel-tunnel">
-  <h2 class="panel-head">Public tunnel (Cloudflare)
+  <div class="panel-head"><h2>Public address (Cloudflare Tunnel)</h2>
     <span class="badge" id="tunnel-badge">&mdash;</span>
-  </h2>
+  </div>
   <div class="panel-body" id="tunnel-body">
-      <div class="row">
-        <input id="tunnel-hostname" type="text" autocomplete="off" spellcheck="false"
-               placeholder="captions.yourdomain.com">
+      <label class="check"><input id="tunnel-enabled" type="checkbox">Let phones outside this network reach the captions</label>
+      <div class="disclosure-sub" id="tunnel-sub" role="status">&mdash;</div>
+      <div class="fieldgrid">
+        <div class="field wide">
+          <label for="tunnel-hostname">Public hostname</label>
+          <input id="tunnel-hostname" type="text" autocomplete="off" spellcheck="false"
+                 placeholder="captions.yourdomain.com">
+          <span class="hint">The audience link and QR code use this address once it is
+            saved. Anyone arriving through it gets the phone, wall and QR views only &mdash;
+            never this page or the status page.</span>
+        </div>
+        <div class="field wide">
+          <label for="tunnel-token">Tunnel token</label>
+          <div class="row">
+            <input id="tunnel-token" type="password" autocomplete="off" spellcheck="false"
+                   placeholder="Tunnel token from the Cloudflare dashboard">
+            <button id="btn-tunnel-show" type="button" aria-pressed="false"
+                    aria-label="Show the tunnel token">Show</button>
+          </div>
+          <span class="hint">Stored on this Mac and never shown again. Leave blank to keep
+            the saved one.</span>
+        </div>
       </div>
-      <div class="row">
-        <input id="tunnel-token" type="password" autocomplete="off" spellcheck="false"
-               placeholder="Tunnel token from the Cloudflare dashboard">
-        <button id="btn-tunnel-show" type="button">Show</button>
+      <div class="row actions">
         <button id="btn-tunnel-save" type="button">Save</button>
-        <button id="btn-tunnel-enable" class="go">Enable</button>
-        <button id="btn-tunnel-disable" class="stop">Disable</button>
+        <button id="btn-tunnel-discard" type="button" disabled>Discard changes</button>
+        <span class="effect" id="tunnel-effect" role="status"></span>
       </div>
-      <div class="disclosure-sub" id="tunnel-sub">&mdash;</div>
       <div class="disclosure-sub help" id="tunnel-hint">
         One-time setup: at <b>one.dash.cloudflare.com</b> &rarr; Networks &rarr; Tunnels &rarr;
         Create a tunnel &rarr; Cloudflared &rarr; name it &rarr; add a Public Hostname pointing
-        this event's subdomain at <b>HTTP &nbsp;localhost:8000</b> &rarr; copy the token shown in
-        the install command. Paste the hostname and token above, then Enable &mdash; no restart
-        needed. Needs the domain on Cloudflare's DNS and <code>cloudflared</code> installed
+        this event&rsquo;s subdomain at <b>HTTP &nbsp;localhost:<span id="tunnel-port">8000</span></b>
+        &rarr; copy the token shown in the install command. Paste the hostname and token
+        above, Save, then turn the switch on &mdash; no restart needed. Needs the domain on
+        Cloudflare&rsquo;s DNS and <code>cloudflared</code> installed
         (<code>brew install cloudflared</code>) &mdash; see SETUP.md 3c.
       </div>
     </div>
 </section>
 
 <section class="panel" id="panel-update">
-  <h2 class="panel-head">App version &amp; updates
+  <div class="panel-head"><h2>App version &amp; updates</h2>
     <span class="badge" id="update-badge">&mdash;</span>
-  </h2>
+  </div>
   <div class="panel-body" id="update-body">
       <div class="row">
         <button id="btn-update-check" type="button">Check for updates</button>
         <button id="btn-update-get" type="button" hidden>Download</button>
         <button id="btn-update-install" type="button" hidden>Install and restart</button>
       </div>
-      <div class="disclosure-sub" id="update-sub">&mdash;</div>
+      <div class="disclosure-sub" id="update-sub" role="status">&mdash;</div>
       <div class="disclosure-sub" id="update-notes" hidden></div>
       <div class="disclosure-sub" id="update-trust" hidden></div>
+      <div class="disclosure-sub help">Nothing is checked, downloaded or installed until you
+        press a button, and an update cannot be installed while an event is live.</div>
     </div>
 </section>
 </div>
 
-<div id="toast"></div>
+</fieldset>
+
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (function () {
@@ -788,9 +1005,93 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
     if (!r.ok) return r.json().then(function (e) { throw new Error(e.detail || 'failed'); });
     return r.json();
   }
+  function postJSON(path, body) {
+    return fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(jsonOrThrow);
+  }
+  function focusedIn(ids) { return ids.indexOf(document.activeElement.id) !== -1; }
 
-  var youtubeUrlDirty = false, youtubeConfigured = false;
-  var langsDirty = false, tunnelHostnameDirty = false;
+  // ---- the two ways a setting is changed -------------------------------
+  // Every control on this page is one of two things, and looks like it:
+  //
+  //   a switch  - acts the moment it is flipped (wireSwitch / showSwitch)
+  //   a field   - a draft, until its panel's Save button is pressed (draft)
+  //
+  // draft() gives every panel with fields the same behaviour: Save lights up
+  // when there is something to save, Discard puts the saved values back,
+  // Enter in a text box saves, and the line beside the buttons always says
+  // when the change takes effect - or, after a failure, what went wrong,
+  // for longer than a toast stays up.
+  var drafts = {};
+
+  function draft(name, opts) {
+    var d = drafts[name] = {
+      dirty: false, opts: opts,
+      save: $(opts.button || 'btn-' + name + '-save'),
+      discard: $('btn-' + name + '-discard'),
+      effect: $(name + '-effect')
+    };
+    (opts.inputs || []).forEach(function (id) {
+      var el = $(id);
+      el.addEventListener('input', function () { touch(name); });
+      el.addEventListener('change', function () { touch(name); });
+      if (el.tagName === 'INPUT') {
+        el.addEventListener('keydown', function (e) { if (e.key === 'Enter') opts.save(); });
+      }
+    });
+    d.save.onclick = opts.save;
+    d.discard.onclick = function () {
+      settle(name);
+      if (opts.discard) opts.discard();
+      toast('Changes discarded');
+    };
+    settle(name);
+  }
+  function isDirty(name) { return drafts[name].dirty; }
+  function touch(name) {
+    var d = drafts[name];
+    d.dirty = true;
+    d.save.className = 'go';
+    d.discard.disabled = false;
+    d.effect.className = 'effect dirty';
+    d.effect.textContent = 'Unsaved changes. ' + d.opts.effect;
+  }
+  function settle(name, said) {
+    var d = drafts[name];
+    d.dirty = false;
+    d.save.className = '';
+    d.discard.disabled = true;
+    d.effect.className = 'effect';
+    d.effect.textContent = said || d.opts.effect;
+  }
+  // Leaves the draft as it is - the operator's typing is not thrown away
+  // because the relay said no.
+  function fail(name, message) {
+    var d = drafts[name];
+    d.effect.className = 'effect bad';
+    d.effect.textContent = 'Not saved: ' + message;
+    toast('Not saved: ' + message);
+  }
+
+  // While a switch's request is in flight the status push (every 0.4 s)
+  // must not flip it back; once it lands, the relay's answer is the truth,
+  // so a refused switch simply returns to where it was.
+  var switchBusy = {};
+  function wireSwitch(id, send) {
+    $(id).onchange = function () {
+      switchBusy[id] = true;
+      Promise.resolve(send(this.checked))['catch'](function () {})
+        .then(function () { switchBusy[id] = false; });
+    };
+  }
+  function showSwitch(id, on, usable) {
+    var box = $(id);
+    if (!switchBusy[id]) box.checked = !!on;
+    box.disabled = !usable;
+  }
 
   // Every language Apple Translation offers on macOS 26.
   // A code saved in event.toml that is not listed here is still
@@ -820,11 +1121,11 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
       grid.textContent = '';
       LANGS.concat(extra).forEach(function (l) {
         var label = document.createElement('label');
-        label.className = 'check';
+        label.className = 'tick';
         var box = document.createElement('input');
         box.type = 'checkbox';
         box.value = l[0];
-        box.onchange = function () { langsDirty = true; };
+        box.onchange = function () { touch('translation'); };
         label.appendChild(box);
         label.appendChild(document.createTextNode(l[1]));
         grid.appendChild(label);
@@ -834,8 +1135,13 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
       box.checked = (targets || []).indexOf(box.value) >= 0;
     });
   }
-  var eventDirty = {};
-  // Title and messages moved to the status page's Event pane.
+  function langName(code) {
+    for (var i = 0; i < LANGS.length; i++) if (LANGS[i][0] === code) return LANGS[i][1];
+    return code;
+  }
+
+  // Title and messages are per event, so they are on the status page's
+  // Event pane; these two are set once for a room.
   var EVENT_FIELDS = ['logo_alt', 'disclaimer'];
 
   // The relay never echoes a saved secret back, so the field is cleared right
@@ -857,65 +1163,105 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
 
   function renderEventConfig(ev) {
     ev = ev || {};
-    EVENT_FIELDS.forEach(function (field) {
-      var box = eventBox(field);
-      box.disabled = false;
-      if (document.activeElement !== box && !eventDirty[field]) box.value = ev[field] || '';
-    });
-    $('btn-event-save').disabled = false;
-    $('event-image').disabled = false;
+    if (!isDirty('event')) {
+      EVENT_FIELDS.forEach(function (field) {
+        var box = eventBox(field);
+        if (document.activeElement !== box) box.value = ev[field] || '';
+      });
+    }
     $('btn-event-image-remove').disabled = !ev.image;
     $('event-image-status').textContent = ev.image
       ? 'Background image set — attendees see it behind the welcome text.'
       : 'No background image — the welcome screen is plain dark.';
-    $('event-logo').disabled = false;
     $('btn-event-logo-remove').disabled = !ev.logo;
     $('event-logo-status').textContent = ev.logo
       ? 'Logo set — shown above the captions while live.' + (ev.logo_alt ? '' : ' Add a description for screen readers.')
       : 'No logo.';
   }
 
-  // ---- recognition tuning ----------------------------------------------
-  // Settings that lived only in event.toml until now. Loaded once so Revert
-  // has something to go back to, and so an empty box means "not set" rather
-  // than "zero".
+  // ---- caption engine ---------------------------------------------------
+  // The same choice as "Caption engine" on the status page: both send
+  // select_backend and both show what the capture client reports back, so
+  // there is one value however it was reached.
+  var ENGINE_LABELS = {
+    whisper: 'Whisper (this computer)',
+    apple_speech: 'Apple on-device speech',
+    mock: 'Practice mode (no real audio)'
+  };
+  var engineSignature = null, pendingEngine = null, pendingEngineTimer = null;
+
+  function renderEngine(source) {
+    var select = $('engine-select');
+    var engines = Array.isArray(source.available_backends) ? source.available_backends : [];
+    var signature = (source.connected ? '1' : '0') + engines.join('|');
+    if (signature !== engineSignature) {
+      engineSignature = signature;
+      select.textContent = '';
+      if (!engines.length) {
+        select.add(new Option(source.connected ? 'No engines available'
+                                               : 'Waiting for the capture client…', ''));
+      }
+      engines.forEach(function (name) { select.add(new Option(ENGINE_LABELS[name] || name, name)); });
+    }
+    if (pendingEngine && source.backend === pendingEngine) pendingEngine = null;
+    var chosen = pendingEngine || source.backend;
+    if (chosen && document.activeElement !== select) select.value = chosen;
+    select.disabled = !source.connected || !engines.length;
+
+    var name = ENGINE_LABELS[source.backend] || source.backend;
+    $('engine-badge').textContent = source.connected && name ? name : '—';
+    $('engine-badge').className = 'badge' + (source.connected && name ? ' live' : '');
+    $('engine-sub').textContent = !source.connected
+      ? 'Waiting for the capture client — the engine can be chosen once it is connected.'
+      : source.backend === 'mock'
+        ? 'Practice mode is on: captions are replayed from a script, not heard from the room.'
+        : 'In use now: ' + (name || 'none') + '.';
+
+    // Fine-tuning shows the engine in use, and both while that is not known.
+    $('tuning-whisper').hidden = source.backend === 'apple_speech';
+    $('tuning-apple').hidden = source.backend === 'whisper';
+  }
+
+  // ---- engine fine-tuning ------------------------------------------------
+  // Loaded once from event.toml so Discard has something to go back to, and
+  // so an empty box means "not set" rather than "zero".
   var tuning = null;
   var TUNING_FIELDS = [
-    ['whisper', 'compute_type', 'wh-compute', 'text'],
-    ['whisper', 'interim_interval', 'wh-interim', 'number'],
-    ['whisper', 'silence_commit', 'wh-silence', 'number'],
-    ['apple_speech', 'locale', 'apple-locale', 'text']
+    ['whisper', 'compute_type', 'wh-compute', 'text', ''],
+    ['whisper', 'interim_interval', 'wh-interim', 'number', 'Rewrite the live line every'],
+    ['whisper', 'silence_commit', 'wh-silence', 'number', 'Finish a sentence after'],
+    ['apple_speech', 'locale', 'apple-locale', 'text', '']
   ];
 
   function fillTuning() {
+    if (!tuning) return;
     TUNING_FIELDS.forEach(function (f) {
-      var section = f[0], key = f[1], id = f[2], kind = f[3];
-      var value = (tuning[section] || {})[key];
-      var el = $(id);
-      if (kind === 'bool') el.checked = !!value;
-      else el.value = (value === null || value === undefined) ? '' : String(value);
+      var value = (tuning[f[0]] || {})[f[1]];
+      $(f[2]).value = (value === null || value === undefined) ? '' : String(value);
     });
   }
 
+  // The values to send, or a sentence saying which one is wrong.
   function collectTuning() {
-    var body = {};
+    var body = {}, problem = '';
     TUNING_FIELDS.forEach(function (f) {
-      var section = f[0], key = f[1], id = f[2], kind = f[3];
-      var el = $(id);
-      var value;
-      if (kind === 'bool') value = el.checked;
-      else if (kind === 'number') {
-        if (el.value.trim() === '') return;   // left blank = leave as it was
-        value = Number(el.value);
-        if (isNaN(value)) return;
-      } else {
-        if (el.value.trim() === '') return;
-        value = el.value.trim();
+      var section = f[0], key = f[1], el = $(f[2]), kind = f[3];
+      var text = el.value.trim(), value = text;
+      if (text === '') return;                 // left blank = leave as it was
+      if (kind === 'number') {
+        value = Number(text);
+        if (isNaN(value) || value < 0.2 || value > 5) {
+          problem = problem || '“' + f[4] + '” must be between 0.2 and 5 seconds.';
+          return;
+        }
+      } else if (key === 'locale' && !/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(text)) {
+        problem = problem || 'The language must be a code like en-US.';
+        return;
       }
       body[section] = body[section] || {};
       body[section][key] = value;
     });
-    return body;
+    return problem || body;
   }
 
   function loadTuning() {
@@ -926,38 +1272,31 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
       // The first choice the relay lists is what the shipped config uses, so
       // it is labelled - otherwise "int8" and "float16" look like equally
       // arbitrary picks to anyone who has not read the docs.
-      var choices = out.whisper_compute_choices || [];
-      choices.forEach(function (name, i) {
-        var option = document.createElement('option');
-        option.value = name;
-        option.textContent = name + (i === 0 ? '  (default)' : '');
-        select.appendChild(option);
+      (out.whisper_compute_choices || []).forEach(function (name, i) {
+        select.add(new Option(name + (i === 0 ? '  (default)' : ''), name));
       });
-      fillTuning();
-      $('tuning-badge').textContent = 'defaults';
-      $('tuning-sub').textContent = 'Loaded from this machine\'s configuration.';
+      if (!isDirty('tuning')) fillTuning();
+      var custom = TUNING_FIELDS.some(function (f) {
+        var v = (out[f[0]] || {})[f[1]];
+        return v !== null && v !== undefined;
+      });
+      $('tuning-badge').textContent = custom ? 'saved' : 'defaults';
     })['catch'](function () {
-      $('tuning-sub').textContent = 'Could not read the current settings.';
+      $('tuning-badge').textContent = '—';
     });
   }
 
   function saveTuning() {
-    var button = $('btn-tuning-save');
-    button.disabled = true;
-    fetch('/api/backend-options', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(collectTuning())
-    }).then(jsonOrThrow).then(function (out) {
-      toast(out.delivered_to
-        ? 'Recognition settings applied'
-        : 'Recognition settings saved — they load on the next start');
-      $('tuning-badge').textContent = 'saved';
-      $('tuning-sub').textContent = 'Saved and applied.';
+    var body = collectTuning();
+    if (typeof body === 'string') { fail('tuning', body); return; }
+    if (!Object.keys(body).length) { fail('tuning', 'nothing is filled in.'); return; }
+    postJSON('/api/backend-options', body).then(function (out) {
+      settle('tuning', out.delivered_to
+        ? 'Saved and applied.'
+        : 'Saved. No capture client is connected, so it loads on the next start.');
+      toast('Engine fine-tuning saved');
       return loadTuning();
-    })['catch'](function (err) {
-      toast('Could not save: ' + (err && err.message ? err.message : 'relay unreachable'));
-    })['finally'](function () { button.disabled = false; });
+    })['catch'](function (err) { fail('tuning', err.message || 'the relay is unreachable.'); });
   }
 
   // ---- word lists ------------------------------------------------------
@@ -1214,46 +1553,47 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
     var targets = translation.targets || [];
     var active = targets.length > 0;
     var badge = $('translation-badge');
-    badge.textContent = active ? 'Translating · ' + targets.length + ' language(s)' : 'Off';
+    badge.textContent = active
+      ? targets.length + (targets.length === 1 ? ' language' : ' languages') : 'Off';
     badge.className = 'badge' + (active ? ' live' : '');
     $('translation-sub').textContent = !active
-      ? 'Translation is off — tick the languages to translate into below.'
-      : 'Translating on this Mac into: ' + targets.join(', ') +
+      ? 'Translation is off. Tick the languages to offer, then Save.'
+      : 'Translating on this Mac into: ' + targets.map(langName).join(', ') +
         (translation.error ? ' — last error: ' + translation.error : '') + '.';
-    $('btn-translation-save').disabled = false;
-    if (!langsDirty) renderLangGrid(targets);
+    if (!isDirty('translation')) renderLangGrid(targets);
+    ppTargets = targets;
+    renderPpLanguages();
   }
+
+  var youtubeConfigured = false;
 
   function renderYoutube(youtube) {
     youtube = youtube || {};
     var badge = $('youtube-badge');
     var sub;
     if (!youtube.configured) {
-      sub = 'Paste a Captions ingestion URL above, then press Save.';
+      sub = 'Paste the Captions ingestion URL below and Save; then this switch can be turned on.';
       badge.textContent = 'Not set up';
       badge.className = 'badge';
     } else if (youtube.error) {
       sub = 'Error: ' + youtube.error;
       badge.textContent = 'Error';
-      badge.className = 'badge';
+      badge.className = 'badge bad';
     } else if (youtube.enabled) {
-      sub = 'Pushing to YouTube — ' + youtube.pushed + ' caption' + (youtube.pushed === 1 ? '' : 's') + ' sent';
-      badge.textContent = 'Pushing · ' + youtube.pushed + ' sent';
+      sub = 'Sending to YouTube — ' + youtube.pushed + ' caption' + (youtube.pushed === 1 ? '' : 's') + ' sent.';
+      badge.textContent = 'On · ' + youtube.pushed + ' sent';
       badge.className = 'badge live';
     } else {
-      sub = 'Saved, not pushing yet' + (youtube.pushed ? ' (' + youtube.pushed + ' sent this session)' : '');
-      badge.textContent = 'Saved, off';
+      sub = 'Ready, not sending' + (youtube.pushed ? ' (' + youtube.pushed + ' sent this session).' : '.');
+      badge.textContent = 'Off';
       badge.className = 'badge';
     }
     $('youtube-sub').textContent = sub;
-    $('btn-youtube-enable').disabled = !youtube.configured || youtube.enabled;
-    $('btn-youtube-disable').disabled = !youtube.configured || !youtube.enabled;
-    $('youtube-url').disabled = false;
-    $('btn-youtube-save').disabled = false;
+    showSwitch('youtube-enabled', youtube.enabled, youtube.configured);
 
     youtubeConfigured = !!youtube.configured;
     var urlBox = $('youtube-url');
-    if (document.activeElement !== urlBox && !youtubeUrlDirty) {
+    if (document.activeElement !== urlBox && !isDirty('youtube')) {
       urlBox.value = '';
       urlBox.placeholder = youtubeConfigured && youtube.url_hint
         ? 'Saved: ' + youtube.url_hint + ' — paste a new URL to replace it'
@@ -1266,21 +1606,20 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
     var badge = $('tunnel-badge');
     var sub;
     if (!tunnel.installed) {
-      sub = 'cloudflared is not installed on this computer — get it from '
-          + 'developers.cloudflare.com/cloudflared (on a Mac, brew install cloudflared), '
+      sub = 'cloudflared is not installed on this Mac. Install it (brew install cloudflared), '
           + 'then reload this page.';
       badge.textContent = 'Not installed';
       badge.className = 'badge';
     } else if (!tunnel.configured) {
-      sub = 'Paste a hostname and tunnel token above, then press Save.';
+      sub = 'Enter a hostname and tunnel token below and Save; then this switch can be turned on.';
       badge.textContent = 'Not set up';
       badge.className = 'badge';
     } else if (tunnel.error) {
       sub = 'Error: ' + tunnel.error;
       badge.textContent = 'Error';
-      badge.className = 'badge';
+      badge.className = 'badge bad';
     } else if (tunnel.connected) {
-      sub = 'Connected — https://' + (hostname || '?') + ' reaches this relay.';
+      sub = 'Connected — https://' + (hostname || '?') + ' reaches the phone view.';
       badge.textContent = 'Connected';
       badge.className = 'badge live';
     } else if (tunnel.running) {
@@ -1288,16 +1627,15 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
       badge.textContent = 'Connecting';
       badge.className = 'badge';
     } else {
-      sub = 'Saved, not running' + (hostname ? ' (' + hostname + ')' : '');
-      badge.textContent = 'Saved, off';
+      sub = 'Ready, not running' + (hostname ? ' (' + hostname + ').' : '.');
+      badge.textContent = 'Off';
       badge.className = 'badge';
     }
     $('tunnel-sub').textContent = sub;
-    $('btn-tunnel-enable').disabled = !tunnel.configured || !tunnel.installed || tunnel.enabled;
-    $('btn-tunnel-disable').disabled = !tunnel.enabled;
-    $('tunnel-hostname').disabled = $('tunnel-token').disabled = $('btn-tunnel-save').disabled = false;
+    showSwitch('tunnel-enabled', tunnel.enabled,
+               tunnel.enabled || (tunnel.configured && tunnel.installed));
     var hostBox = $('tunnel-hostname');
-    if (document.activeElement !== hostBox && !tunnelHostnameDirty) {
+    if (document.activeElement !== hostBox && !isDirty('tunnel')) {
       hostBox.value = hostname || '';
     }
   }
@@ -1307,26 +1645,18 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
     var count = source.blocked_word_count || 0;
     var masked = !!source.mask_profanity;
     var badge = $('keywords-badge');
-    var parts = [];
-    parts.push(count ? count + ' blocked term' + (count === 1 ? '' : 's') : 'no blocked terms');
-    parts.push(masked ? 'profanity filter on' : 'profanity filter off');
-    badge.textContent = masked ? 'on' : 'off';
-    badge.className = 'badge' + (masked ? ' live' : '');
-    // Names the panel above rather than a file path: the list is edited
-    // there now, so pointing at config/blocklist.txt would send someone
-    // looking for a file they never have to open.
-    $('keywords-sub').textContent = masked
-      ? 'Strong language is bleeped.' + (count
-          ? ' Your own ' + count + ' blocked term' + (count === 1 ? '' : 's')
-            + ' apply as well.'
-          : '')
-      : 'Strong language is passed through verbatim.' + (count
-          ? ' Your own ' + count + ' blocked term' + (count === 1 ? '' : 's')
-            + ' still apply.'
-          : '');
+    badge.textContent = !source.connected ? '—' : masked ? 'On' : 'Off';
+    badge.className = 'badge' + (source.connected && masked ? ' live' : '');
+    var own = count
+      ? ' Your own ' + count + ' blocked term' + (count === 1 ? '' : 's')
+      : '';
+    $('keywords-sub').textContent = !source.connected
+      ? 'Waiting for the capture client — the filter can be switched once it is connected.'
+      : masked
+        ? 'Strong language is bleeped.' + (own ? own + ' apply as well.' : '')
+        : 'Strong language is shown as spoken.' + (own ? own + ' still apply.' : '');
+    showSwitch('profanity-on', masked, source.connected);
     $('btn-keyterms').disabled = !source.connected;
-    $('btn-profanity-enable').disabled = !source.connected || masked;
-    $('btn-profanity-disable').disabled = !source.connected || !masked;
   }
 
   // ---- window mode --------------------------------------------------------
@@ -1379,35 +1709,35 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
 
   // ---- relay port ---------------------------------------------------------
 
-  var relayPortDirty = false, portMoving = false;
+  var portMoving = false;
 
   function renderNetwork(relay) {
     relay = relay || {};
     if (portMoving) return;                 // mid-restart: leave the message alone
     $('network-badge').textContent = relay.port ? 'port ' + relay.port : '—';
     $('network-sub').textContent = relay.port
-      ? 'Listening on port ' + relay.port + (relay.ip ? ' — wall and phone URLs start http://' + relay.ip + ':' + relay.port : '')
+      ? 'Listening on port ' + relay.port + (relay.ip ? '. Wall and phone addresses start http://' + relay.ip + ':' + relay.port : '')
       : '—';
+    $('tunnel-port').textContent = relay.port || 8000;
     var box = $('relay-port');
-    box.disabled = $('btn-port-save').disabled = false;
-    if (document.activeElement !== box && !relayPortDirty) box.value = relay.port || '';
+    if (document.activeElement !== box && !isDirty('port')) box.value = relay.port || '';
   }
 
   function savePort() {
-    var value = parseInt($('relay-port').value.trim(), 10);
-    if (!(value >= 1024 && value <= 65535)) { toast('Port — enter a number from 1024 to 65535'); return; }
-    fetch('/api/relay', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ port: value })
-    }).then(jsonOrThrow).then(function (out) {
-      relayPortDirty = false;
-      if (!out.changed) { toast('Already on port ' + out.port); return; }
+    var text = $('relay-port').value.trim();
+    var value = parseInt(text, 10);
+    if (!/^\d+$/.test(text) || !(value >= 1024 && value <= 65535)) {
+      fail('port', 'the port must be a number from 1024 to 65535.'); return;
+    }
+    if (!confirm('Restart on port ' + value + '? Captions stop for a few seconds, and every '
+                 + 'wall and phone address changes to the new port.')) return;
+    postJSON('/api/relay', { port: value }).then(function (out) {
+      if (!out.changed) { settle('port', 'Already on port ' + out.port + '.'); return; }
+      settle('port', 'Restarting on port ' + out.port + ' — this page will follow.');
       portMoving = true;
       $('network-badge').textContent = 'moving to ' + out.port + '…';
-      $('network-sub').textContent = 'Relay restarting on port ' + out.port + ' — this page will follow.';
       $('relay-port').disabled = $('btn-port-save').disabled = true;
-      toast('Port saved — relay restarting on ' + out.port);
+      toast('Port saved — restarting on ' + out.port);
       var target = location.protocol + '//' + location.hostname + ':' + out.port;
       var wsTarget = (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.hostname + ':' + out.port;
       var tries = 0;
@@ -1422,47 +1752,68 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
         try { ws = new WebSocket(wsTarget + '/ws/viewer?role=phone'); } catch (e) { ws = null; }
         var again = function () {
           if (tries < 40) setTimeout(probe, 500);
-          else { portMoving = false; toast('The relay has not come up on ' + out.port + ' yet — open ' + target + '/settings by hand'); }
+          else {
+            portMoving = false;
+            $('relay-port').disabled = $('btn-port-save').disabled = false;
+            fail('port', 'the relay has not come up on ' + out.port + ' yet. Open ' + target + '/settings by hand.');
+          }
         };
         if (!ws) { again(); return; }
-        ws.onopen = function () { try { ws.close(); } catch (e) {} location.href = target + '/settings'; };
+        ws.onopen = function () { try { ws.close(); } catch (e) {} location.href = target + '/settings#system'; };
         ws.onerror = function () { ws.onclose = null; again(); };
         ws.onclose = function () { again(); };
       })();
-    })['catch'](function (e) { toast('Port — ' + e.message); });
+    })['catch'](function (e) { fail('port', e.message); });
   }
-  // ---- ProPresenter -----------------------------------------------------
 
-  var slidesDirty = false;
-  var slidesSaving = false;
-  var slideInputs = ['slides-enabled', 'slides-host', 'slides-port', 'slides-screen', 'slides-allow-lan'];
+  // ---- ProPresenter slides on phones --------------------------------------
+
+  var slideInputs = ['slides-where', 'slides-host', 'slides-port', 'slides-screen'];
   function renderSlides(settings) {
     if (!settings) return;
-    slideInputs.forEach(function (id) { $(id).disabled = slidesSaving; });
-    $('btn-slides-save').disabled = slidesSaving;
     var preview = settings.preview || {};
-    $('slides-badge').textContent = settings.enabled ? 'Enabled' : 'Off';
+    $('slides-badge').textContent = settings.enabled ? 'On' : 'Off';
     $('slides-badge').className = 'badge' + (preview.visible ? ' live' : '');
     var messages = {
-      off: settings.enabled ? 'Saved. Start a live event to share slides.' : 'Slide sharing is off.',
+      off: settings.enabled ? 'On. Slides are shared once the event is live.' : 'Slide sharing is off.',
       connecting: 'Connecting to ProPresenter…',
       connected: 'Connected — sharing the current slide.',
       clear: 'Connected — no shareable slide. Check audience output and the Slide layer, then trigger a slide in Show view.',
-      unavailable: 'Slide unavailable. Check the IP address, API port, audience screen, and ProPresenter Network settings. Retrying automatically.'
+      unavailable: 'Slide unavailable. Check the IP address, network port, audience screen, and ProPresenter’s Network settings. Retrying automatically.'
     };
     $('slides-status').textContent = messages[preview.state] || 'Waiting for slide status…';
-    if (!slidesDirty && !slidesSaving && slideInputs.indexOf(document.activeElement.id) === -1) {
-      $('slides-enabled').checked = settings.enabled;
+    showSwitch('slides-enabled', settings.enabled, true);
+    if (!isDirty('slides') && !focusedIn(slideInputs)) {
+      $('slides-where').value = settings.allow_lan ? 'lan' : 'here';
       $('slides-host').value = settings.host;
       $('slides-port').value = settings.port;
       $('slides-screen').value = Number(settings.screen) + 1;
-      $('slides-allow-lan').checked = settings.allow_lan;
     }
   }
+
+  function saveSlides() {
+    var portText = $('slides-port').value.trim();
+    var screenText = $('slides-screen').value.trim();
+    if (!/^\d+$/.test(portText) || Number(portText) < 1 || Number(portText) > 65535) {
+      fail('slides', 'the network port must be a number from 1 to 65535.'); return;
+    }
+    if (!/^\d+$/.test(screenText) || Number(screenText) < 1 || Number(screenText) > 32) {
+      fail('slides', 'the audience screen must be a number from 1 to 32.'); return;
+    }
+    postJSON('/api/slide-settings', {
+      host: $('slides-host').value.trim(), port: Number(portText),
+      screen: Number(screenText) - 1, allow_lan: $('slides-where').value === 'lan'
+    }).then(function (out) {
+      settle('slides', 'Saved and applied.');
+      renderSlides(out);
+      toast('Slide settings saved');
+    })['catch'](function (e) { fail('slides', e.message); });
+  }
+
   // ---- NDI output -------------------------------------------------------
   // The fields are a draft: they follow the relay only until someone edits
-  // one, and reach a running feed only through Update output.
-  var ndiDirty = false, ndiBusy = false;
+  // one, and reach a running feed only through Update output. The switch is
+  // separate and acts at once, like every other output's.
   var ndiInputs = ['ndi-key', 'ndi-fps', 'ndi-size', 'ndi-width', 'ndi-height', 'ndi-url'];
   var ndiLast = null;
   function ndiCustom() {
@@ -1476,17 +1827,17 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
     $('ndi-badge').textContent = !n.enabled ? 'Off' : !n.running ? 'Not running'
       : n.receivers ? 'On air' : 'On';
     $('ndi-badge').className = 'badge' + (n.running ? ' live' : '');
-    $('btn-ndi-toggle').textContent = n.enabled ? 'Turn NDI output off' : 'Turn NDI output on';
-    $('btn-ndi-toggle').disabled = $('btn-ndi-update').disabled = ndiBusy;
+    showSwitch('ndi-enabled', n.enabled, true);
     $('ndi-status').textContent = n.error ? n.error
       : !n.enabled ? 'NDI output is off.'
       : !n.running ? 'Starting…'
-      : 'Sending ' + n.width + ' × ' + n.height + ', ' + n.key + ' key, ' + n.fps + ' fps. '
+      : 'Sending ' + n.width + ' × ' + n.height + ', '
+        + (n.key === 'green' ? 'green' : 'transparent') + ' background, ' + n.fps + ' fps. '
         + (n.receivers ? 'A receiver is connected.' : 'No receiver is connected yet.');
     if ($('ndi-fps').options.length === 0) {
       n.rates.forEach(function (r) { $('ndi-fps').add(new Option(r + ' fps', r)); });
     }
-    if (!ndiDirty && ndiInputs.indexOf(document.activeElement.id) === -1) {
+    if (!isDirty('ndi') && !focusedIn(ndiInputs)) {
       var size = n.width + 'x' + n.height;
       $('ndi-key').value = n.key;
       $('ndi-fps').value = n.fps;
@@ -1497,58 +1848,27 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
       ndiCustom();
     }
   }
-  function postNdi(body, done) {
-    ndiBusy = true; renderNdi(ndiLast);
-    fetch('/api/ndi', {method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(body)}).then(jsonOrThrow).then(function (out) {
-        ndiBusy = false; renderNdi(out); done(out);
-      })['catch'](function (e) {
-        ndiBusy = false; renderNdi(ndiLast); toast('NDI output — ' + e.message);
-      });
-  }
-  function toggleNdi() {
-    postNdi({enabled: !(ndiLast && ndiLast.enabled)}, function (out) {
-      toast(out.error ? 'NDI output — ' + out.error
-        : out.enabled ? 'NDI output is on' : 'NDI output is off');
-    });
-  }
   function updateNdi() {
     var size = $('ndi-size').value === 'custom'
       ? [$('ndi-width').value.trim(), $('ndi-height').value.trim()]
       : $('ndi-size').value.split('x');
     if (!/^\d+$/.test(size[0]) || !/^\d+$/.test(size[1])) {
-      toast('Enter the custom width and height as whole numbers.'); return;
+      fail('ndi', 'enter the custom width and height as whole numbers.'); return;
     }
-    postNdi({key: $('ndi-key').value, fps: $('ndi-fps').value, url: $('ndi-url').value.trim(),
-             width: Number(size[0]), height: Number(size[1])}, function (out) {
-      ndiDirty = false; renderNdi(out);
+    postJSON('/api/ndi', {
+      key: $('ndi-key').value, fps: $('ndi-fps').value, url: $('ndi-url').value.trim(),
+      width: Number(size[0]), height: Number(size[1])
+    }).then(function (out) {
+      settle('ndi', out.running ? 'The running feed was updated.' : 'Saved for when NDI output is turned on.');
+      renderNdi(out);
       toast(out.running ? 'NDI output updated' : 'NDI settings saved');
-    });
+    })['catch'](function (e) { fail('ndi', e.message); });
   }
 
-  function saveSlides() {
-    var portText = $('slides-port').value.trim();
-    var screenText = $('slides-screen').value.trim();
-    if (!/^\d+$/.test(portText) || Number(portText) < 1 || Number(portText) > 65535 ||
-        !/^\d+$/.test(screenText) || Number(screenText) < 1 || Number(screenText) > 32) {
-      toast('Enter an API port from 1–65535 and an audience screen from 1–32.'); return;
-    }
-    var body = {enabled: $('slides-enabled').checked, host: $('slides-host').value.trim(),
-      port: Number(portText), screen: Number(screenText) - 1, allow_lan: $('slides-allow-lan').checked};
-    slidesSaving = true;
-    slideInputs.concat(['btn-slides-save']).forEach(function (id) { $(id).disabled = true; });
-    fetch('/api/slide-settings', {method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(body)}).then(jsonOrThrow).then(function (out) {
-        slidesSaving = false; slidesDirty = false; renderSlides(out);
-        toast('Slide settings saved and applied');
-      })['catch'](function (e) {
-        slidesSaving = false;
-        slideInputs.concat(['btn-slides-save']).forEach(function (id) { $(id).disabled = false; });
-        toast('Slide settings — ' + e.message);
-      });
-  }
+  // ---- ProPresenter captions ---------------------------------------------
 
-  var ppDirty = false;
+  var ppInputs = ['pp-host', 'pp-port', 'pp-surface', 'pp-message', 'pp-token',
+                  'pp-language', 'pp-reveal', 'pp-chars'];
   var PP_STATES = {
     off:          ['Off',                       ''],
     connecting:   ['Connecting…',               ''],
@@ -1558,18 +1878,43 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
     unsupported:  ['Unsupported version',       '']
   };
 
+  // The caption streams that exist: the room's language, and whatever is
+  // ticked under Translation. A saved code that is no longer offered keeps
+  // its own option, so opening this page never silently changes it.
+  var ppTargets = [], ppSaved = '', ppLangSignature = null;
+  function renderPpLanguages() {
+    var select = $('pp-language');
+    var codes = ppTargets.slice();
+    if (ppSaved && codes.indexOf(ppSaved) < 0) codes.push(ppSaved);
+    var signature = codes.join('|');
+    if (signature === ppLangSignature) return;
+    ppLangSignature = signature;
+    var current = select.value;
+    select.textContent = '';
+    select.add(new Option('Room language', ''));
+    codes.forEach(function (code) { select.add(new Option(langName(code), code)); });
+    select.value = current;
+    if (select.value !== current) select.value = ppSaved;
+  }
+
+  function ppMessageFields() {
+    var on = $('pp-surface').value === 'message';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pp-message]'),
+      function (el) { el.hidden = !on; });
+  }
+
   function renderProPresenter(pp) {
     pp = pp || {};
     var badge = $('pp-badge');
     var st = PP_STATES[pp.state] || [pp.state || '—', ''];
-    badge.textContent = !pp.configured ? 'Not set up' : (pp.state === 'off' ? 'Saved, off' : st[0]);
+    badge.textContent = !pp.configured ? 'Not set up' : st[0];
     badge.className = 'badge' + (st[1] ? ' live' : '');
 
     var sub;
     if (!pp.configured) {
-      sub = 'Enter the address and port from ProPresenter\'s Network settings, then Save and Enable.';
+      sub = 'Enter the address and port from ProPresenter’s Network settings and Save; then this switch can be turned on.';
     } else if (pp.state === 'off') {
-      sub = 'Saved. Enable to start sending captions to ProPresenter.';
+      sub = 'Ready, not sending.';
     } else {
       var bits = [];
       if (pp.version && pp.version.name) {
@@ -1589,16 +1934,13 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
     }
     $('pp-sub').textContent = sub;
 
-    $('btn-pp-enable').disabled = !pp.configured || pp.enabled;
-    $('btn-pp-disable').disabled = !pp.enabled;
+    showSwitch('pp-enabled', pp.enabled, pp.enabled || pp.configured);
     $('btn-pp-probe').disabled = !pp.configured;
     $('btn-pp-clear').disabled = !pp.enabled || pp.state === 'disconnected' || pp.state === 'off';
-    ['pp-host', 'pp-port', 'pp-surface', 'pp-message', 'pp-token', 'pp-language', 'pp-reveal',
-     'pp-chars', 'btn-pp-save'].forEach(function (id) { $(id).disabled = false; });
 
-    var editing = ['pp-host', 'pp-port', 'pp-message', 'pp-token', 'pp-language', 'pp-chars']
-      .some(function (id) { return document.activeElement === $(id); });
-    if (!editing && !ppDirty) {
+    if (!isDirty('pp') && !focusedIn(ppInputs)) {
+      ppSaved = pp.language || '';
+      renderPpLanguages();
       $('pp-host').value = pp.host || '';
       $('pp-port').value = pp.port || '';
       $('pp-surface').value = pp.surface || 'stage_message';
@@ -1607,20 +1949,19 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
       $('pp-language').value = pp.language || '';
       $('pp-reveal').value = pp.reveal || 'line';
       $('pp-chars').value = pp.chars_per_line || '';
+      ppMessageFields();
     }
-    $('pp-message-row').style.display = $('pp-surface').value === 'message' ? '' : 'none';
   }
 
   function ppRequest(body, label) {
-    return fetch('/api/propresenter', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    }).then(jsonOrThrow).then(function (out) {
+    return postJSON('/api/propresenter', body).then(function (out) {
       renderProPresenter(out);
       if (label) toast(label);
       return out;
-    })['catch'](function (e) { toast('ProPresenter — ' + e.message); });
+    });
+  }
+  function ppAction(body, label) {
+    ppRequest(body, label)['catch'](function (e) { toast('ProPresenter — ' + e.message); });
   }
 
   function savePP() {
@@ -1629,16 +1970,30 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
       surface: $('pp-surface').value,
       message: $('pp-message').value.trim(),
       token: $('pp-token').value.trim(),
-      language: $('pp-language').value.trim(),
+      language: $('pp-language').value,
       reveal: $('pp-reveal').value
     };
+    if (!body.host) { fail('pp', 'enter the ProPresenter address.'); return; }
     var port = $('pp-port').value.trim();
-    if (port) body.port = parseInt(port, 10);
+    if (port) {
+      if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+        fail('pp', 'the network port must be a number from 1 to 65535.'); return;
+      }
+      body.port = Number(port);
+    }
     var chars = $('pp-chars').value.trim();
-    if (chars) body.chars_per_line = parseInt(chars, 10);
-    if (!body.host) { toast('ProPresenter — enter the address first'); return; }
-    ppDirty = false;
-    ppRequest(body, 'ProPresenter settings saved');
+    if (chars) {
+      if (!/^\d+$/.test(chars) || Number(chars) < 12 || Number(chars) > 120) {
+        fail('pp', 'characters per line must be a number from 12 to 120.'); return;
+      }
+      body.chars_per_line = Number(chars);
+    }
+    // Settled before the answer is drawn, so the answer refills the fields.
+    var was = drafts.pp.dirty;
+    drafts.pp.dirty = false;
+    ppRequest(body, 'ProPresenter settings saved').then(function () {
+      settle('pp', 'Saved and applied.');
+    })['catch'](function (e) { drafts.pp.dirty = was; fail('pp', e.message); });
   }
 
   // ---- wall output keys -------------------------------------------------
@@ -1646,9 +2001,12 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
   function renderOverlayKeys(keys) {
     keys = keys || [];
     $('keys-badge').textContent = keys.length
-      ? keys.length + ' key' + (keys.length === 1 ? '' : 's') + ' — keyless walls refused'
-      : 'None — wall is open';
+      ? keys.length + ' key' + (keys.length === 1 ? '' : 's') + ' — a wall needs one'
+      : 'None — any wall address works';
     var list = $('keys-list');
+    var signature = JSON.stringify(keys);
+    if (list.dataset.signature === signature) return;    // do not rebuild under a focused button
+    list.dataset.signature = signature;
     list.textContent = '';
     keys.forEach(function (k) {
       var row = document.createElement('div');
@@ -1661,22 +2019,24 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
       url.textContent = k.url;
       var copy = document.createElement('button');
       copy.type = 'button';
-      copy.textContent = 'Copy URL';
+      copy.textContent = 'Copy address';
+      copy.setAttribute('aria-label', 'Copy the ' + k.name + ' wall address');
       copy.onclick = function () {
-        var done = function () { toast('Copied the ' + k.name + ' wall URL'); };
+        var done = function () { toast('Copied the ' + k.name + ' wall address'); };
         if (navigator.clipboard && window.isSecureContext) {
           navigator.clipboard.writeText(k.url).then(done)['catch'](function () {
-            window.getSelection().selectAllChildren(url); toast('Select and copy the URL');
+            window.getSelection().selectAllChildren(url); toast('Select and copy the address');
           });
         } else {
           window.getSelection().selectAllChildren(url);
-          try { document.execCommand('copy'); done(); } catch (e) { toast('Select and copy the URL'); }
+          try { document.execCommand('copy'); done(); } catch (e) { toast('Select and copy the address'); }
         }
       };
       var revoke = document.createElement('button');
       revoke.type = 'button';
       revoke.className = 'stop';
       revoke.textContent = 'Revoke';
+      revoke.setAttribute('aria-label', 'Revoke the ' + k.name + ' key');
       revoke.onclick = function () {
         if (!confirm('Revoke the "' + k.name + '" key? Any wall using it goes blank now.')) return;
         keysRequest({ revoke: k.name }, 'Revoked ' + k.name);
@@ -1687,20 +2047,18 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
   }
 
   function keysRequest(body, label) {
-    fetch('/api/overlay-keys', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    }).then(jsonOrThrow).then(function (out) {
+    postJSON('/api/overlay-keys', body).then(function (out) {
       renderOverlayKeys(out.keys);
       toast(label);
     })['catch'](function (e) { toast('Output keys — ' + e.message); });
   }
 
   function render(s) {
+    $('all-settings').disabled = false;
     renderNetwork(s.relay);
     renderEventConfig(s.event);
     renderWindowMode(s.relay || {});
+    renderEngine(s.source || {});
     renderWhisper(s.source || {});
     renderTranslation(s);
     renderYoutube(s.youtube);
@@ -1713,23 +2071,12 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
     $('meta').textContent = 'session ' + s.session_id + '  ·  up ' + Math.round(s.uptime / 60) + 'm';
   }
 
+  // The relay is gone: nothing on this page can be saved, so nothing on it
+  // can be pressed. One fieldset rather than a list of ids, so a panel added
+  // later is covered without anyone remembering to add it here.
   function renderOffline() {
-    slideInputs.concat(['btn-slides-save']).forEach(function (id) { $(id).disabled = true; });
-    $('meta').textContent = portMoving ? 'relay restarting on the new port…' : 'relay unreachable — retrying';
-    $('btn-port-save').disabled = $('relay-port').disabled = true;
-    EVENT_FIELDS.forEach(function (field) { eventBox(field).disabled = true; });
-    $('btn-event-save').disabled = $('event-image').disabled = $('btn-event-image-remove').disabled =
-      $('event-logo').disabled = $('btn-event-logo-remove').disabled = true;
-    $('btn-translation-save').disabled = true;
-    $('btn-youtube-enable').disabled = $('btn-youtube-disable').disabled = true;
-    $('btn-youtube-save').disabled = $('youtube-url').disabled = true;
-    $('btn-tunnel-save').disabled = $('btn-tunnel-enable').disabled =
-      $('btn-tunnel-disable').disabled = $('tunnel-hostname').disabled =
-      $('tunnel-token').disabled = true;
-    $('btn-keyterms').disabled = true;
-    $('btn-profanity-enable').disabled = $('btn-profanity-disable').disabled = true;
-    ['btn-pp-save', 'btn-pp-probe', 'btn-pp-enable', 'btn-pp-disable', 'btn-pp-clear',
-     'btn-key-create'].forEach(function (id) { $(id).disabled = true; });
+    $('all-settings').disabled = true;
+    $('meta').textContent = portMoving ? 'restarting on the new port…' : 'relay unreachable — retrying';
   }
 
   // ---- transport (same pattern as the status page) ------------------------
@@ -1774,32 +2121,18 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
   function control(action, label, fields) {
     var body = { action: action };
     Object.keys(fields || {}).forEach(function (key) { body[key] = fields[key]; });
-    fetch('/api/control', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    }).then(function (r) { return r.json(); }).then(function (out) {
-      toast(out.delivered_to
-        ? label + ' — sent to capture client'
-        : label + ' — no capture client connected');
-    })['catch'](function () { toast(label + ' — failed, relay unreachable'); });
-  }
-
-  function eventPost(fields, label) {
-    fetch('/api/event', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(fields)
-    }).then(jsonOrThrow).then(function () {
-      eventDirty = {};
-      toast(label);
-    })['catch'](function (e) { toast(label + ' — ' + e.message); });
+    return postJSON('/api/control', body).then(function (out) {
+      toast(out.delivered_to ? label : label + ' — no capture client connected');
+    })['catch'](function (e) { toast(label + ' — failed: ' + (e.message || 'relay unreachable')); });
   }
 
   function saveEventText() {
     var fields = {};
     EVENT_FIELDS.forEach(function (field) { fields[field] = eventBox(field).value.trim(); });
-    eventPost(fields, 'Branding saved');
+    postJSON('/api/event', fields).then(function () {
+      settle('event', 'Saved. Phones have the new wording.');
+      toast('Branding saved');
+    })['catch'](function (e) { fail('event', e.message); });
   }
 
   function uploadEventImage(file, path, label) {
@@ -1823,101 +2156,69 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
   function saveTranslationSettings() {
     var langs = langBoxes().filter(function (b) { return b.checked; })
       .map(function (b) { return b.value; }).join(', ');
-    fetch('/api/translation', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ languages: langs })
-    }).then(function (r) {
-      if (!r.ok) return r.json().then(function (e) { throw new Error(e.detail || 'failed'); });
-      return r.json();
-    }).then(function (out) {
-      langsDirty = false;
+    postJSON('/api/translation', { languages: langs }).then(function (out) {
       var targets = out.targets || [];
-      toast(targets.length
-        ? 'Translation — into ' + targets.join(', ')
-        : 'Translation — off');
-    })['catch'](function (e) { toast('Translation — ' + e.message); });
-  }
-
-  function setYoutubeEnabled(enabled) {
-    fetch('/api/youtube-captions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enabled: enabled })
-    }).then(function (r) {
-      if (!r.ok) return r.json().then(function (e) { throw new Error(e.detail || 'failed'); });
-      return r.json();
-    }).then(function () {
-      toast(enabled ? 'YouTube captions — enabled' : 'YouTube captions — disabled');
-    })['catch'](function (e) { toast('YouTube captions — ' + e.message); });
+      settle('translation', targets.length
+        ? 'Saved. Translating into ' + targets.map(langName).join(', ') + '.'
+        : 'Saved. Translation is off.');
+      toast('Translation saved');
+    })['catch'](function (e) { fail('translation', e.message); });
   }
 
   function saveYoutubeUrl() {
     var url = $('youtube-url').value.trim();
-    if (!url && youtubeConfigured && !confirm('Clear the saved YouTube ingestion URL?')) return;
-    fetch('/api/youtube-captions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: url })
-    }).then(function (r) {
-      if (!r.ok) return r.json().then(function (e) { throw new Error(e.detail || 'failed'); });
-      return r.json();
-    }).then(function () {
-      youtubeUrlDirty = false;
-      toast(url ? 'YouTube ingestion URL saved' : 'YouTube ingestion URL cleared');
-    })['catch'](function (e) { toast('YouTube URL — ' + e.message); });
-  }
-
-  function setTunnelEnabled(enabled) {
-    fetch('/api/tunnel', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enabled: enabled })
-    }).then(function (r) {
-      if (!r.ok) return r.json().then(function (e) { throw new Error(e.detail || 'failed'); });
-      return r.json();
-    }).then(function () {
-      toast(enabled ? 'Tunnel — enabling…' : 'Tunnel — disabled');
-    })['catch'](function (e) { toast('Tunnel — ' + e.message); });
+    if (!url && !youtubeConfigured) { fail('youtube', 'paste the ingestion URL first.'); return; }
+    if (!url && !confirm('Remove the saved YouTube ingestion URL?')) return;
+    postJSON('/api/youtube-captions', { url: url }).then(function () {
+      $('youtube-url').value = '';
+      settle('youtube', url ? 'Saved. Turn the switch on to start sending.' : 'The saved URL was removed.');
+      toast(url ? 'YouTube ingestion URL saved' : 'YouTube ingestion URL removed');
+    })['catch'](function (e) { fail('youtube', e.message); });
   }
 
   function saveTunnelSettings() {
     var hostname = $('tunnel-hostname').value.trim();
     var token = $('tunnel-token').value.trim();
-    if (!hostname && !token) {
-      toast('Tunnel — enter a hostname and/or token first');
-      return;
-    }
+    if (!hostname && !token) { fail('tunnel', 'enter a hostname or a token first.'); return; }
     var body = {};
     if (hostname) body.hostname = hostname;
     if (token) body.token = token;
-    fetch('/api/tunnel', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    }).then(function (r) {
-      if (!r.ok) return r.json().then(function (e) { throw new Error(e.detail || 'failed'); });
-      return r.json();
-    }).then(function () {
-      tunnelHostnameDirty = false;
+    postJSON('/api/tunnel', body).then(function () {
       if (token) { $('tunnel-token').value = ''; markSecretSaved('tunnel-token'); }
+      settle('tunnel', 'Saved.');
       toast('Tunnel settings saved');
-    })['catch'](function (e) { toast('Tunnel — ' + e.message); });
+    })['catch'](function (e) { fail('tunnel', e.message); });
   }
 
-  // A disclosure remembers its own open/closed state across reloads.
+  // A Show button beside a secret: says which way it is, to a screen reader
+  // as well as on its face.
+  function wireShow(buttonId, boxId) {
+    $(buttonId).onclick = function () {
+      var box = $(boxId);
+      var showing = box.type === 'text';
+      box.type = showing ? 'password' : 'text';
+      this.textContent = showing ? 'Show' : 'Hide';
+      this.setAttribute('aria-pressed', showing ? 'false' : 'true');
+    };
+  }
+
   // Which tab is showing. Remembered per browser, and reflected in the URL
   // hash so a link can point at one - "Settings > Captions" in a note to a
   // volunteer then lands where it says it will.
   var TAB_KEY = 'campus-captions:settings-tab';
+  // Tabs that used to exist. A bookmark or a remembered tab from before the
+  // Branding tab was folded into Audience still lands on the right panels.
+  var TAB_ALIAS = { event: 'audience', branding: 'audience' };
+  var FIRST_TAB = 'captions';
 
   function showTab(name) {
+    name = TAB_ALIAS[name] || name;
     var tabs = document.querySelectorAll('.tab');
     var found = false;
     for (var i = 0; i < tabs.length; i++) {
       if (tabs[i].dataset.tab === name) { found = true; break; }
     }
-    if (!found) name = 'event';
+    if (!found) name = FIRST_TAB;
     for (var j = 0; j < tabs.length; j++) {
       var on = tabs[j].dataset.tab === name;
       tabs[j].setAttribute('aria-selected', on ? 'true' : 'false');
@@ -1931,29 +2232,30 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
     }
   }
 
-  // A "?" in each panel heading that shows and hides that panel's
-  // explanation. Only static prose is targeted: a .disclosure-sub carrying
-  // the `help` class, or one with no id at all. Everything else with an id
-  // is a live status line ("A key is saved on this machine", "3 terms"),
-  // which must never be hidden behind a toggle.
+  // A "?" in each panel heading that shows and hides that panel's longer
+  // explanation - the one block marked `help`. The sentence saying what the
+  // panel is, its live status line, and anything a licence requires to be
+  // shown (the NDI attribution) are not marked, and so are always visible.
   function setupHelpToggles() {
     var panels = document.querySelectorAll('.panel');
     for (var i = 0; i < panels.length; i++) {
       (function (panel) {
-        var help = panel.querySelector(
-          '.panel-body > .disclosure-sub.help, .panel-body > .disclosure-sub:not([id])');
+        var help = panel.querySelector('.panel-body > .disclosure-sub.help');
         var head = panel.querySelector('.panel-head');
         if (!help || !head) return;
         var key = 'campus-captions:help:' + panel.id;
         var open = false;
         try { open = localStorage.getItem(key) === '1'; } catch (e) {}
 
+        if (!help.id) help.id = panel.id + '-help';
         var button = document.createElement('button');
         button.type = 'button';
         button.className = 'help-toggle';
         button.textContent = '?';
-        button.title = 'What this is for';
-        button.setAttribute('aria-label', 'What this is for');
+        var label = 'More about ' + head.querySelector('h2').textContent.trim();
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        button.setAttribute('aria-controls', help.id);
 
         function apply() {
           help.hidden = !open;
@@ -1995,52 +2297,124 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
     if (!start) {
       try { start = localStorage.getItem(TAB_KEY) || ''; } catch (e) {}
     }
-    showTab(start || 'event');
+    showTab(start || FIRST_TAB);
     window.addEventListener('hashchange', function () {
-      showTab(location.hash.slice(1) || 'event');
+      showTab(location.hash.slice(1) || FIRST_TAB);
     });
   }
 
   function boot() {
     setupTabs();
     setupHelpToggles();
-    $('btn-port-save').onclick = savePort;
-    $('relay-port').oninput = function () { relayPortDirty = true; };
-    $('relay-port').onkeydown = function (e) { if (e.key === 'Enter') savePort(); };
-    $('btn-slides-save').onclick = saveSlides;
-    $('btn-ndi-toggle').onclick = toggleNdi;
-    $('btn-ndi-update').onclick = updateNdi;
-    $('ndi-size').onchange = ndiCustom;
-    ndiInputs.forEach(function (id) { $(id).oninput = function () { ndiDirty = true; }; });
-    slideInputs.forEach(function (id) { $(id).oninput = function () { slidesDirty = true; }; });
-    $('btn-pp-save').onclick = savePP;
-    $('btn-pp-probe').onclick = function () { ppRequest({ probe: true }, 'ProPresenter — checked'); };
-    $('btn-pp-enable').onclick = function () { ppRequest({ enabled: true }, 'ProPresenter output — enabled'); };
-    $('btn-pp-disable').onclick = function () { ppRequest({ enabled: false }, 'ProPresenter output — disabled'); };
-    $('btn-pp-clear').onclick = function () { ppRequest({ clear: true }, 'ProPresenter — surface cleared'); };
-    ['pp-host', 'pp-port', 'pp-message', 'pp-token', 'pp-language', 'pp-chars'].forEach(function (id) {
-      $(id).oninput = function () { ppDirty = true; };
-      $(id).onkeydown = function (e) { if (e.key === 'Enter') savePP(); };
+
+    // -- drafts: fields that wait for their panel's Save --------------------
+    draft('tuning', {
+      inputs: ['wh-compute', 'wh-interim', 'wh-silence', 'apple-locale'],
+      save: saveTuning, discard: fillTuning,
+      effect: 'Applies as soon as you save. Captions pause for a moment while the engine restarts.'
     });
-    $('pp-surface').onchange = function () {
-      ppDirty = true;
-      $('pp-message-row').style.display = this.value === 'message' ? '' : 'none';
+    draft('event', {
+      inputs: ['event-disclaimer', 'event-logo-alt'], save: saveEventText,
+      effect: 'Phones update as soon as you save.'
+    });
+    draft('translation', {
+      save: saveTranslationSettings,
+      effect: 'Applies as soon as you save. No restart needed.'
+    });
+    draft('slides', {
+      inputs: slideInputs, save: saveSlides,
+      effect: 'Applies as soon as you save, and is remembered.'
+    });
+    draft('pp', {
+      inputs: ppInputs, save: savePP,
+      effect: 'Applies as soon as you save, and is remembered.'
+    });
+    draft('ndi', {
+      button: 'btn-ndi-update', inputs: ndiInputs, save: updateNdi,
+      effect: 'A running feed changes only when you press Update output.'
+    });
+    draft('youtube', {
+      inputs: ['youtube-url'], save: saveYoutubeUrl,
+      discard: function () { $('youtube-url').value = ''; },
+      effect: 'Applies as soon as you save.'
+    });
+    draft('port', {
+      inputs: ['relay-port'], save: savePort,
+      effect: 'Saving restarts Campus Captions on the new port: captions stop for a few '
+            + 'seconds, and every wall and phone address changes.'
+    });
+    draft('tunnel', {
+      inputs: ['tunnel-hostname', 'tunnel-token'], save: saveTunnelSettings,
+      discard: function () { $('tunnel-token').value = ''; },
+      effect: 'Applies as soon as you save. The audience link and QR code follow the hostname.'
+    });
+
+    // -- switches: act at once ----------------------------------------------
+    wireSwitch('profanity-on', function (on) {
+      return control('set_profanity_filter',
+                     on ? 'Profanity filter on' : 'Profanity filter off', { enabled: on });
+    });
+    wireSwitch('slides-enabled', function (on) {
+      return postJSON('/api/slide-settings', { enabled: on }).then(function (out) {
+        renderSlides(out);
+        toast(on ? 'Slides on phones — on' : 'Slides on phones — off');
+      })['catch'](function (e) { toast('Slides on phones — ' + e.message); });
+    });
+    wireSwitch('pp-enabled', function (on) {
+      return ppRequest({ enabled: on }, on ? 'ProPresenter captions — on' : 'ProPresenter captions — off')
+        ['catch'](function (e) { toast('ProPresenter — ' + e.message); });
+    });
+    wireSwitch('ndi-enabled', function (on) {
+      return postJSON('/api/ndi', { enabled: on }).then(function (out) {
+        renderNdi(out);
+        toast(out.error ? 'NDI output — ' + out.error
+          : out.enabled ? 'NDI output — on' : 'NDI output — off');
+      })['catch'](function (e) { toast('NDI output — ' + e.message); });
+    });
+    wireSwitch('youtube-enabled', function (on) {
+      return postJSON('/api/youtube-captions', { enabled: on }).then(function () {
+        toast(on ? 'YouTube captions — on' : 'YouTube captions — off');
+      })['catch'](function (e) { toast('YouTube captions — ' + e.message); });
+    });
+    wireSwitch('tunnel-enabled', function (on) {
+      return postJSON('/api/tunnel', { enabled: on }).then(function () {
+        toast(on ? 'Public address — connecting…' : 'Public address — off');
+      })['catch'](function (e) { toast('Public address — ' + e.message); });
+    });
+
+    // -- the rest -------------------------------------------------------------
+    $('engine-select').onchange = function () {
+      var name = this.value;
+      if (!name) return;
+      pendingEngine = name;
+      clearTimeout(pendingEngineTimer);
+      pendingEngineTimer = setTimeout(function () { pendingEngine = null; }, 6000);
+      control('select_backend', 'Caption engine: ' + (ENGINE_LABELS[name] || name), { backend: name });
     };
-    $('pp-reveal').onchange = function () { ppDirty = true; };
+
+    $('ndi-size').addEventListener('change', ndiCustom);
+    $('pp-surface').addEventListener('change', ppMessageFields);
+    // "This Mac" means the loopback address, so say so in the box instead
+    // of letting a leftover LAN address fail on Save.
+    $('slides-where').addEventListener('change', function () {
+      var host = $('slides-host');
+      if (this.value === 'here') host.value = '127.0.0.1';
+      else if (host.value.trim() === '127.0.0.1') { host.value = ''; host.focus(); }
+    });
+    $('tunnel-token').addEventListener('input', function () { restorePlaceholder('tunnel-token'); });
+    wireShow('btn-youtube-show', 'youtube-url');
+    wireShow('btn-tunnel-show', 'tunnel-token');
+
+    $('btn-pp-probe').onclick = function () { ppAction({ probe: true }, 'ProPresenter — connection checked'); };
+    $('btn-pp-clear').onclick = function () { ppAction({ clear: true }, 'ProPresenter — caption cleared'); };
     $('btn-key-create').onclick = function () {
       var name = $('key-name').value.trim();
-      if (!name) { toast('Output keys — name the output first, e.g. obs'); return; }
+      if (!name) { toast('Name the output first, for example obs'); $('key-name').focus(); return; }
       $('key-name').value = '';
-      keysRequest({ create: name }, 'Created key for ' + name);
+      keysRequest({ create: name }, 'Created a key for ' + name);
     };
     $('key-name').onkeydown = function (e) { if (e.key === 'Enter') $('btn-key-create').onclick(); };
 
-    $('btn-event-save').onclick = saveEventText;
-    EVENT_FIELDS.forEach(function (field) {
-      var box = eventBox(field);
-      box.oninput = function () { eventDirty[field] = true; };
-      box.onkeydown = function (e) { if (e.key === 'Enter') saveEventText(); };
-    });
     $('event-image').onchange = function () {
       uploadEventImage(this.files && this.files[0], '/api/event/image', 'Background image');
       this.value = '';
@@ -2056,8 +2430,6 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
       $(id).onchange = function () { if (this.checked) saveWindowMode(this.value); };
     });
 
-    $('btn-tuning-save').onclick = saveTuning;
-    $('btn-tuning-revert').onclick = function () { if (tuning) fillTuning(); };
     loadTuning();
 
     ['keyterms', 'blocklist'].forEach(function (name) {
@@ -2084,11 +2456,7 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
       var button = $('btn-whisper-download');
       button.disabled = true;
       button.textContent = 'Starting…';
-      fetch('/api/control', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'download_whisper_model' })
-      }).then(jsonOrThrow).then(function (out) {
+      postJSON('/api/control', { action: 'download_whisper_model' }).then(function (out) {
         toast(out.delivered_to
           ? 'Whisper model — download started'
           : 'Whisper model — no capture client connected');
@@ -2161,41 +2529,7 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
     };
     fetch('/api/update').then(jsonOrThrow).then(renderUpdate).catch(function () {});
 
-    $('btn-translation-save').onclick = saveTranslationSettings;
-
-    $('btn-youtube-enable').onclick = function () { setYoutubeEnabled(true); };
-    $('btn-youtube-disable').onclick = function () { setYoutubeEnabled(false); };
-    $('btn-youtube-save').onclick = saveYoutubeUrl;
-    $('btn-youtube-show').onclick = function () {
-      var box = $('youtube-url');
-      var showing = box.type === 'text';
-      box.type = showing ? 'password' : 'text';
-      this.textContent = showing ? 'Show' : 'Hide';
-    };
-    $('youtube-url').oninput = function () { youtubeUrlDirty = true; };
-    $('youtube-url').onkeydown = function (e) { if (e.key === 'Enter') saveYoutubeUrl(); };
-
-    $('btn-tunnel-enable').onclick = function () { setTunnelEnabled(true); };
-    $('btn-tunnel-disable').onclick = function () { setTunnelEnabled(false); };
-    $('btn-tunnel-save').onclick = saveTunnelSettings;
-    $('btn-tunnel-show').onclick = function () {
-      var box = $('tunnel-token');
-      var showing = box.type === 'text';
-      box.type = showing ? 'password' : 'text';
-      this.textContent = showing ? 'Show' : 'Hide';
-    };
-    $('tunnel-hostname').oninput = function () { tunnelHostnameDirty = true; };
-    $('tunnel-hostname').onkeydown = function (e) { if (e.key === 'Enter') saveTunnelSettings(); };
-    $('tunnel-token').oninput = function () { restorePlaceholder('tunnel-token'); };
-    $('tunnel-token').onkeydown = function (e) { if (e.key === 'Enter') saveTunnelSettings(); };
-
-    $('btn-keyterms').onclick = function () { control('reload_keyterms', 'Keyterms & blocklist reloaded'); };
-    $('btn-profanity-enable').onclick = function () {
-      control('set_profanity_filter', 'Profanity filter enabled', { enabled: true });
-    };
-    $('btn-profanity-disable').onclick = function () {
-      control('set_profanity_filter', 'Profanity filter disabled', { enabled: false });
-    };
+    $('btn-keyterms').onclick = function () { control('reload_keyterms', 'Word lists reloaded from disk'); };
 
     renderOffline();
     connect();

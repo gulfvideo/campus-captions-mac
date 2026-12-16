@@ -216,7 +216,7 @@ same finalized captions there in real time, on top of everything else.
    still there next time the relay starts. Collapsing it back afterward is
    fine: the badge next to its name keeps showing whether it's live and how
    many captions have been sent, even while closed.
-3. Press **Enable** when the stream is live, **Disable** when it's not. The
+3. Turn the **Send captions to the YouTube broadcast** switch on when the stream is live, off when it's not. The
    box is masked by default (press **Show** to check it) since whoever has
    that URL can post captions to the stream.
 
@@ -270,8 +270,8 @@ Cloudflare yet, add it there first):
 4. Copy the **token** shown in the install command on the next screen (a long
    string after `--token`) - that's the only thing to bring back to this app.
 
-**In this app**, open `/settings`, expand **Public tunnel (Cloudflare)**, paste
-the hostname from step 3 and the token from step 4, press Save, then Enable.
+**In this app**, open Settings → **System → Public address (Cloudflare Tunnel)**, paste
+the hostname from step 3 and the token from step 4, press Save, then turn the switch on.
 That's it - no restart, no editing `config/event.toml` by hand, no
 `cloudflared login` or `tunnel route dns`. The panel shows Connected once the
 tunnel is actually up; if `cloudflared` isn't installed it says so instead of
@@ -447,7 +447,7 @@ will not reach a relay on 8001. Two ways out:
 
 - Close the other program and start Campus Captions again. It goes back to
   8000 and the existing URLs work as before.
-- Make the new port permanent: Settings page → **Network — relay port** →
+- Make the new port permanent: Settings page → **System → Network port** →
   type the port → **Save and restart on it**. The relay restarts on that port
   straight away, the capture client follows on its own, the Settings page
   moves with it, and the next launch uses it too. Then update the prop, the
@@ -540,7 +540,7 @@ renumbers devices whenever something is plugged in. If that device is missing
 next time — the interface stayed at the last venue — the app falls back to the
 system default and says so on the status page rather than starting deaf.
 
-The same status page has a **Transcription backend** dropdown, next to the
+The same status page has a **Caption engine** dropdown, next to the
 device picker, for swapping backends without restarting anything. It lists
 only what this computer can run, so `apple_speech` is simply absent on a PC. Switching pauses an open stream and reopens it on
 the new backend, the same way changing the audio device does. This runtime
@@ -595,7 +595,7 @@ capture client - attendees automatically see "Captions paused - technical
 difficulty" and then "Captions resumed", so a deaf attendee can tell an
 outage from a pause.
 
-The **disclaimer** field in Settings' welcome-screen panel is different from
+The **disclaimer** field under Settings → **Audience → Phone view branding** is different from
 the notice line: it shows once per device, with a dismiss button, the first
 time someone opens the phone view - live, paused, or before the event starts,
 not just on the welcome screen - which makes it the right place for "These
@@ -662,7 +662,7 @@ What it checks, and what the words mean:
 | **This computer** busy | Close what you can. If it stays over 90% CPU, or under 300 MB free, captions belong on another computer or an appliance - the verdict says so. |
 | **Network to …** slow or unreachable | Check the internet connection, firewall or proxy. Wired beats wifi. |
 | **Wall / overlay**, **Phone view** not connected | Open the wall URL where the room will see it; scan the QR code with one phone. |
-| **ProPresenter (direct)** disconnected | Check Network is enabled in ProPresenter and the port under Settings; the Web Fill prop keeps working meanwhile. |
+| **ProPresenter captions** disconnected | Check Network is enabled in ProPresenter and the port under Settings; the Web Fill prop keeps working meanwhile. |
 
 The first time a computer passes, add a row to `docs/HOST-COMPATIBILITY.md`
 with the verdict and the CPU/memory line - that table is how the next church
@@ -817,11 +817,11 @@ and note the port. Then pick a surface:
   want - position, font, size, bar colour - and choose its screens (audience,
   livestream output). Nothing is triggered by us except this one Message.
 
-**Then, on the Settings page → ProPresenter (direct):** address (`127.0.0.1`
+**Then, on the Settings page → Outputs → ProPresenter captions:** address (`127.0.0.1`
 if the relay runs on the same machine, otherwise that machine's IP), the
 port, the surface, and for Message the two names. **Save**, then **Test
 connection** - the badge should read **Connected** and the line under it
-should name ProPresenter and its API version. **Enable** to start sending.
+should name ProPresenter and its API version. Turn **Send captions to ProPresenter** on to start sending.
 
 What to expect:
 
@@ -864,7 +864,7 @@ source above the camera layer.
 **vMix:** Add Input → **Web Browser**. URL as above, width 1920, height
 1080. Use it as an overlay channel or place it in a layer above the camera.
 
-**Output keys.** Settings page → **Wall output keys**: create one key per
+**Output keys.** Settings page → **Outputs → Wall output keys**: create one key per
 output (`obs`, `lobby`, `propresenter`). Each gets its own URL, which the
 tuner also offers. Once any key exists, a wall URL without one is refused, so
 an old scene left in OBS or a forgotten prop can be switched off by
@@ -881,9 +881,9 @@ renders the same wall page off-screen and sends it as an NDI source named
 
 1. Install the free NDI runtime from NDI: <http://ndi.link/NDIRedistV6Apple>.
    It is not part of Campus Captions. NDI Tools alone does not install it.
-2. **Settings → Outputs → NDI® output → Turn NDI output on.** Without the
+2. **Settings → Outputs → NDI® output**, and turn **Send the wall as an NDI source** on. Without the
    runtime this shows the download link and starts nothing.
-3. Choose the key, resolution, frame rate and (optionally) paste a wall URL
+3. Choose the background (transparent or green), resolution, frame rate and (optionally) paste a wall URL
    from the tuner for the look, then press **Update output**.
 
 - **Alpha** sends a transparent background (straight alpha) for a switcher
@@ -945,8 +945,8 @@ working title
 A multi-word phrase like `working title` is matched as that whole phrase, not
 each word separately, and matching is whole-word and case-insensitive, so
 `cash` on the list never touches `cashier`. Edit the file, then press
-**Reload both lists** on the Settings page's **Captions → Profanity filter**
-panel (it reloads both files together) — no stream reopen needed, since
+**Reload word lists from disk** on the Settings page's **Captions → Profanity filter**
+panel, under Advanced (it reloads both files together) — no stream reopen needed, since
 blocking happens after transcription rather than during it.
 
 Separately, the **profanity filter** toggle on that same panel catches common
@@ -993,7 +993,7 @@ Roughly 30 minutes before doors.
 - [ ] Press **Open ASR stream** about a minute before the start
 - [ ] **Captions** tile goes green and text appears on the wall
 - [ ] Watch the **Viewers** count climb as the audience joins
-- [ ] If also streaming to YouTube: press **Enable** under **YouTube Live
+- [ ] If also streaming to YouTube: turn the switch on under **YouTube Live
       captions** once that stream is live (see section 3b)
 
 **Afterwards**

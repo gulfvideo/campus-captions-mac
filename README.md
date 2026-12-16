@@ -302,7 +302,7 @@ program when things start, the launcher, the menu bar app and `python -m
 relay` all start on the next free port and say so, in the launcher window
 or a Mac alert, with the reminder that the wall and phone URLs now carry
 that port. To make a different port permanent, the Settings page has a
-*Network — relay port* field: `POST /api/relay` saves it to `[relay] port`,
+*System → Network port* field: `POST /api/relay` saves it to `[relay] port`,
 tells the capture client over its own link (`relay_moving`, see
 `docs/MESSAGES.md`) so it follows without a restart, and asks the uvicorn
 server to exit; `relay/__main__.py` and the menu bar app both loop and

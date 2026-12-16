@@ -258,27 +258,30 @@
 <body>
 <header>
   <h1>Tune the wall view</h1>
-  <nav class="nav">
+  <nav class="nav" aria-label="Other pages">
     <button type="button" data-tour-start>Take the tour</button>
+    <a href="/settings#outputs">Output settings</a>
     <a href="/status">&larr; Back to status</a>
   </nav>
 </header>
-<p class="lede">Drag until it looks right, then copy the URL into the Prop. Nothing here
-  changes the live wall.</p>
+<p class="lede">Drag until it looks right, then copy the address into ProPresenter, OBS or
+  whatever shows the wall. Nothing here changes a wall that is already running: the look
+  travels in the address, so a screen changes only when it is given the new one.</p>
 
 <div class="card" id="url-card">
-  <h2>URL for ProPresenter <button type="button" class="help-toggle" id="url-help-toggle"
-        title="What this URL is" aria-label="What this URL is">?</button></h2>
+  <h2>Wall address <button type="button" class="help-toggle" id="url-help-toggle"
+        title="What this address is" aria-label="What this address is">?</button></h2>
   <div class="urlbar">
-    <textarea id="url" readonly spellcheck="false" rows="1"></textarea>
-    <button class="primary" id="copy">Copy URL</button>
+    <textarea id="url" readonly spellcheck="false" rows="1" aria-label="Wall address"></textarea>
+    <button class="primary" id="copy">Copy address</button>
     <button id="open">Open in a tab</button>
-    <button id="reset">Reset</button>
+    <button id="reset">Reset to defaults</button>
   </div>
   <div id="copy-hint" role="status" aria-live="polite"></div>
-  <p class="note" id="url-help" hidden>Only settings you changed appear in the URL —
-    everything else uses its default. Paste this into the Prop's web fill and save the
-    Prop; that is what stores your settings.</p>
+  <p class="note" id="url-help" hidden>Only settings you changed appear in the address —
+    everything else uses its default. Paste it into the Prop's web fill (or the OBS browser
+    source) and save that; the address is what stores your settings. The NDI output takes
+    the same address under Settings &rarr; Outputs.</p>
 </div>
 
 <div class="layout">
@@ -310,7 +313,7 @@
           <option value="">Room language</option>
         </select>
         <label for="okey">Output key</label>
-        <select id="okey" title="Which output this URL belongs to - revoke it from Settings">
+        <select id="okey" title="Which output this address belongs to - keys are made and revoked under Settings, Outputs">
           <option value="">None</option>
         </select>
         <label for="sample">Sample text</label>
@@ -333,7 +336,7 @@
       <h2>Presets <button type="button" class="help-toggle" id="presets-help-toggle"
             title="What presets are for" aria-label="What presets are for">?</button></h2>
       <div class="row">
-        <select id="presets" style="flex:1;min-width:150px"><option value="">— none saved —</option></select>
+        <select id="presets" aria-label="Preset" style="flex:1;min-width:150px"><option value="">— none saved —</option></select>
         <button id="load">Load</button>
         <button id="save">Save as…</button>
         <button id="delete">Delete</button>
@@ -349,11 +352,11 @@
       <div id="controls"></div>
       <div class="swatches">
         <div class="swatch">
-          <span class="name">Text colour</span>
+          <label class="name" for="color">Text colour</label>
           <input type="color" id="color" value="#ffffff">
         </div>
         <div class="swatch">
-          <span class="name">Bar colour</span>
+          <label class="name" for="bar">Bar colour</label>
           <input type="color" id="bar" value="#000000">
         </div>
       </div>
@@ -387,7 +390,7 @@
   </div>
 </div>
 
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (function () {
@@ -639,6 +642,7 @@
       wrap.querySelector('.hint').textContent = s.hint;
       var slider = wrap.querySelector('input');
       slider.min = s.min; slider.max = s.max; slider.step = s.step;
+      slider.setAttribute('aria-label', s.label);
       slider.value = state[s.key];
       var valEl = wrap.querySelector('.val');
 
@@ -800,13 +804,13 @@
       function copied() {
         copiedUrl = text;
         markCopyState();
-        toast('URL copied');
+        toast('Address copied');
       }
       function fallback() {
         urlBox.removeAttribute('readonly');
         urlBox.select();
         try { document.execCommand('copy'); copied(); }
-        catch (e) { toast('Select the URL and copy it manually'); }
+        catch (e) { toast('Select the address and copy it by hand'); }
         urlBox.setAttribute('readonly', 'readonly');
       }
       // navigator.clipboard needs a secure context; on a plain LAN address
@@ -823,6 +827,7 @@
     });
 
     $('reset').addEventListener('click', function () {
+      if (!confirm('Reset every slider, colour and option on this page to its default?')) return;
       state = defaults(); syncControls(); save(); rebuild();
       toast('Back to defaults');
     });

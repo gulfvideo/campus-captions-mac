@@ -182,8 +182,8 @@
 
 <h1>Set up Campus Captions</h1>
 <p class="sub" id="intro">Three questions, then the addresses to hand out.
-Nothing here is permanent — all of it can be changed later on the Settings
-page.</p>
+Nothing here is permanent — the microphone, the engine and the event details
+can all be changed later on the status page.</p>
 
 <ol class="rail" id="rail">
   <li data-step="0">Start</li>
@@ -596,7 +596,7 @@ page.</p>
   function saveBackend() {
     if (!chosenBackend) return Promise.resolve();
     return postJSON('/api/control', { action: 'select_backend', backend: chosenBackend })
-      ['catch'](function () { toast('Could not set the transcription backend.'); });
+      ['catch'](function () { toast('Could not set the caption engine.'); });
   }
 
   function saveEvent() {
@@ -709,7 +709,7 @@ page.</p>
 
   // Skip still marks setup done: someone who has been here before and wants
   // the dashboard should not be asked again on every launch. Everything the
-  // wizard sets is on the settings page too.
+  // wizard sets is on the status page too (and the engine in Settings).
   $('skip').onclick = function () {
     $('skip').disabled = true;
     postJSON('/api/setup', { completed: true })
