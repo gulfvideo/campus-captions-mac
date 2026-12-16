@@ -60,6 +60,14 @@ else:
     print("[spec] WARNING: no translate_helper - Apple translation will not "
           "work in this bundle")
 
+# The NDI output helper (relay/native). Without it the app still runs; turning
+# NDI output on reports "ndi_helper is missing from this app bundle".
+_ndi = ROOT / "relay" / "native" / "build" / "ndi_helper"
+if _ndi.exists():
+    datas.append((str(_ndi), "relay/native/build"))
+else:
+    print("[spec] WARNING: no ndi_helper - NDI output will not work in this bundle")
+
 hiddenimports = [
     "uvicorn.logging",
     "uvicorn.loops",

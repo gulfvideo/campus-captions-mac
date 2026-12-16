@@ -135,6 +135,16 @@ start_enabled = false      # true = start pushing as soon as the relay starts
 # .srt from the Transcript & translation panel afterwards, and optionally
 # upload it to a video's caption track with tools/youtube_upload.py.
 
+# NDI output of the wall, for a switcher. Normally set on the Settings page
+# (Outputs -> NDI output); see SETUP.md section 7c. Needs the NDI runtime.
+[ndi]
+enabled = false
+key = "alpha"               # "alpha" or "green"
+width = 1920
+height = 1080
+fps = "29.97"               # "29.97", "30", "59.94" or "60"
+url = ""                    # a wall URL from the tuner; only its look settings are used
+
 # Optional read-only static cue thumbnails for phones. Restart after editing.
 # See docs/PHONE-SLIDES.md before enabling; audience Look overrides are unsupported.
 [slides]

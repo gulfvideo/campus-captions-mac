@@ -47,6 +47,10 @@ if [ "$skip_helper" -eq 0 ]; then
     "$root/capture/backends/native/build.sh"
 fi
 
+# Not behind --skip-helper: it needs no special SDK, so it builds anywhere.
+echo "--- building the NDI output helper ---"
+"$root/relay/native/build.sh"
+
 if [ -z "${CODESIGN_IDENTITY:-}" ]; then
     CODESIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
         | sed -n 's/.*"\(Developer ID Application: .*\)"$/\1/p' | head -1)"
@@ -67,6 +71,20 @@ rm -rf build dist
 "$venv_py" -m PyInstaller --noconfirm --clean CampusCaptions.spec
 
 app="$here/dist/Campus Captions.app"
+
+# PyInstaller signs every binary with the app's entitlements. ndi_helper needs
+# its own instead (relay/native/Ndi.entitlements: it loads NDI's library,
+# which another team signed), so sign it again and then re-seal the bundle
+# around it. Without this, NDI output works from source and silently cannot
+# load the library in the notarized app.
+ndi_helper="$(find "$app" -name ndi_helper -type f | head -1)"
+if [ -n "$CODESIGN_IDENTITY" ] && [ -n "$ndi_helper" ]; then
+    echo "--- signing ndi_helper with its own entitlements ---"
+    codesign --force --sign "$CODESIGN_IDENTITY" --options runtime --timestamp \
+        --entitlements "$root/relay/native/Ndi.entitlements" "$ndi_helper"
+    codesign --force --sign "$CODESIGN_IDENTITY" --options runtime --timestamp \
+        --entitlements "$here/CampusCaptions.entitlements" "$app"
+fi
 
 if [ -z "$CODESIGN_IDENTITY" ]; then
     echo "--- ad-hoc signing the app bundle ---"

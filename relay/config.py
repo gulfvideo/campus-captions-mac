@@ -351,6 +351,9 @@ class RelayConfig:
     # [overlay] keys = ["obs:abc123", ...] - one revocable key per browser-source
     # output. Empty means the wall needs no key (the pre-key behaviour).
     overlay_keys: dict[str, str] = field(default_factory=dict)
+    # [ndi] - as written by the Settings page; validated by relay/ndi.py,
+    # which also holds the defaults. Empty means NDI output has never been on.
+    ndi: dict = field(default_factory=dict)
 
     # [ui] - how the app opens its own pages. "app" is a chromeless browser
     # window that looks and behaves like a program; "browser" is an ordinary
@@ -448,6 +451,9 @@ def load(path: Path | None = None) -> RelayConfig:
             cfg.pp_chars_per_line = max(12, min(120, int(
                 pp.get("chars_per_line", cfg.pp_chars_per_line))))
             cfg.pp_start_enabled = bool(pp.get("start_enabled", cfg.pp_start_enabled))
+
+            if isinstance(data.get("ndi"), dict):
+                cfg.ndi = dict(data["ndi"])
 
             slides = data.get("slides", {})
             if not isinstance(slides, dict):

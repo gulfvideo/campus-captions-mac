@@ -60,6 +60,7 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse, PlainTe
 
 from . import config as config_module
 from . import event as event_module
+from . import ndi as ndi_module
 from . import preflight as preflight_module
 from . import propresenter as propresenter_module
 from .slides import SlideClient, SlidePreview
@@ -330,6 +331,7 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
         return [{"name": name, "key": key, "url": f"{base}/wall?key={key}"}
                 for name, key in cfg.overlay_keys.items()]
     tunnel = tunnel_module.CloudflareTunnel(token=os.environ.get("CLOUDFLARE_TUNNEL_TOKEN", "").strip())
+    ndi = ndi_module.NdiOutput(cfg.ndi, cfg.port)
     # `is_live` is read at the moment an install is attempted rather than
     # captured at startup: the whole point of the guard is what the event is
     # doing right now, not what it was doing when the relay came up.
@@ -584,6 +586,7 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
                   "tour_completed": setup_state["tour"]},
         "propresenter": propresenter.status(),
         "slide_settings": slide_settings(),
+        "ndi": ndi.status(),
         "overlay_keys": overlay_key_list(),
         # The last preflight report, so a status page opened after the check
         # still shows it. A few KB.
@@ -620,6 +623,8 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
             await propresenter.start()
             print(f"[relay] ProPresenter output {propresenter.state}: "
                   f"{propresenter.surface} at {propresenter.host}:{propresenter.port}")
+        if ndi.settings["enabled"]:
+            await ndi.start()
         if cfg.overlay_keys:
             print(f"[relay] wall output keys in force: {', '.join(cfg.overlay_keys)}")
         ip = local_ip()
@@ -669,6 +674,7 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
                 await translation.worker.stop()
             if tunnel.running:
                 await tunnel.stop()
+            await ndi.stop()
             if propresenter.enabled:
                 await propresenter.stop()
 
@@ -1814,6 +1820,28 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
         slides.configure(client, cfg.slides_enabled)
         return JSONResponse(slide_settings(), headers=NO_STORE)
 
+    @app.post("/api/ndi")
+    async def api_ndi(request: Request) -> JSONResponse:
+        """Switch NDI output and change what it sends (relay/ndi.py). Any
+        subset of {"enabled", "key", "width", "height", "fps", "url"}; the
+        rest keep their current values. This is the only thing that changes a
+        running feed - the Settings page's fields are a draft until its
+        "Update output" button posts them here."""
+        require_operator(request)
+        body = await read_json(request)
+        if not body or set(body) - set(ndi_module.DEFAULTS):
+            raise HTTPException(status_code=400, detail="send NDI settings only")
+        try:
+            settings = ndi_module.clean({**ndi.settings, **body})
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        await ndi.apply(settings)
+        try:        # after apply: a feed that could not start is saved as off
+            config_module.save_section(config_target(), "[ndi]", ndi.settings)
+        except OSError as exc:
+            print(f"[relay] could not save NDI settings to disk: {exc}")
+        return JSONResponse(ndi.status(), headers=NO_STORE)
+
     @app.post("/api/propresenter")
     async def api_propresenter(request: Request) -> JSONResponse:
         """Relay-local, like the tunnel and YouTube panels: configure and
@@ -1965,6 +1993,7 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
             # next reconnect. Their page retries and is refused with 4403.
             for client in list(hub.viewers.values()):
                 if (client.role == "wall" and client.key is not None
+                        and client.key != ndi.wall_key
                         and client.key not in cfg.overlay_keys.values()):
                     client.send(CLOSE_SENTINEL)
         try:
@@ -2085,7 +2114,9 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
         # switched off again without touching the URL in ProPresenter or OBS.
         # Accepted first so the 4403 reaches the page: a refused handshake is
         # indistinguishable from the relay being down.
-        if role == "wall" and cfg.overlay_keys and key not in cfg.overlay_keys.values():
+        # The NDI helper's wall carries a key of its own (relay/ndi.py).
+        if (role == "wall" and cfg.overlay_keys and key != ndi.wall_key
+                and key not in cfg.overlay_keys.values()):
             await ws.close(code=4403, reason="output key required")
             print(f"[relay] refused wall {peer_of(ws)}: "
                   f"{'no' if not key else 'unknown'} output key")

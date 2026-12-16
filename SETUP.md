@@ -873,6 +873,33 @@ for everyone, as before. Phones are never affected.
 
 ---
 
+## 7c. NDI® output
+
+For a switcher that takes NDI rather than a browser source. Campus Captions
+renders the same wall page off-screen and sends it as an NDI source named
+**Campus Captions** (it appears as `<this Mac's name> (Campus Captions)`).
+
+1. Install the free NDI runtime from NDI: <http://ndi.link/NDIRedistV6Apple>.
+   It is not part of Campus Captions. NDI Tools alone does not install it.
+2. **Settings → Outputs → NDI® output → Turn NDI output on.** Without the
+   runtime this shows the download link and starts nothing.
+3. Choose the key, resolution, frame rate and (optionally) paste a wall URL
+   from the tuner for the look, then press **Update output**.
+
+- **Alpha** sends a transparent background (straight alpha) for a switcher
+  that keys on the alpha channel. **Green** sends solid `#00FF00` for a chroma
+  key.
+- Resolutions: 1280×720, 1920×1080, 3840×2160, or a custom size. Frame rates:
+  29.97, 30, 59.94, 60. One of each at a time.
+- The settings are a draft. A running feed changes only when **Update output**
+  is pressed; it holds its last picture for about a second and cuts to the new
+  one, and the NDI source never drops off the switcher.
+- While it is off, nothing runs. While it is on with no receiver connected it
+  renders and sends nothing; it only works when something is watching.
+- The choice is remembered: NDI that was on comes back on at the next launch.
+
+NDI® is a registered trademark of Vizrt NDI AB. <https://ndi.video>
+
 ## 8. Keyterms
 
 `config/keyterms.txt` — one term per line, `#` for comments, blank lines ignored.

@@ -583,6 +583,61 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
     </div>
 </section>
 
+<section class="panel" id="panel-ndi">
+  <h2 class="panel-head">NDI&reg; output
+    <span class="badge" id="ndi-badge">&mdash;</span>
+  </h2>
+  <div class="panel-body" id="ndi-body">
+      <div class="disclosure-sub">
+        Sends the wall as an NDI source called <b>Campus Captions</b>, for a switcher to key over
+        video. Off unless you turn it on here, and it uses no processing power while off.
+      </div>
+      <div class="row">
+        <button id="btn-ndi-toggle" type="button">Turn NDI output on</button>
+      </div>
+      <div class="disclosure-sub" id="ndi-status" role="status" aria-live="polite">&mdash;</div>
+      <div class="row">
+        <label for="ndi-key">Key</label>
+        <select id="ndi-key" class="inline">
+          <option value="alpha">Alpha &mdash; transparent background</option>
+          <option value="green">Green &mdash; solid green background</option>
+        </select>
+        <label for="ndi-fps">Frame rate</label>
+        <select id="ndi-fps" class="inline"></select>
+      </div>
+      <div class="row">
+        <label for="ndi-size">Resolution</label>
+        <select id="ndi-size" class="inline">
+          <option value="1280x720">1280 &times; 720</option>
+          <option value="1920x1080">1920 &times; 1080</option>
+          <option value="3840x2160">3840 &times; 2160</option>
+          <option value="custom">Custom&hellip;</option>
+        </select>
+        <label for="ndi-width" class="ndi-custom">Width</label>
+        <input id="ndi-width" class="ndi-custom" type="text" inputmode="numeric" style="flex:0 1 90px">
+        <label for="ndi-height" class="ndi-custom">Height</label>
+        <input id="ndi-height" class="ndi-custom" type="text" inputmode="numeric" style="flex:0 1 90px">
+      </div>
+      <div class="row">
+        <label for="ndi-url">Wall look</label>
+        <input id="ndi-url" type="text" autocomplete="off" spellcheck="false" maxlength="2000"
+               placeholder="Paste a wall URL from the tuner, or leave blank for the default look"
+               aria-describedby="ndi-help">
+      </div>
+      <div class="row"><button id="btn-ndi-update" type="button">Update output</button></div>
+      <div class="disclosure-sub help" id="ndi-help">
+        Nothing above changes a running feed until you press <b>Update output</b>. The feed then
+        holds its last picture for a moment and cuts to the new one; the NDI source itself never
+        drops. Only the look settings of a pasted URL are used &mdash; the feed always comes from
+        this Mac.<br>
+        NDI output needs the free NDI runtime, which is not part of Campus Captions.
+        <a id="ndi-download" href="http://ndi.link/NDIRedistV6Apple" target="_blank" rel="noopener">Download
+        the NDI runtime</a> &middot; <a href="https://ndi.video" target="_blank" rel="noopener">ndi.video</a><br>
+        NDI&reg; is a registered trademark of Vizrt NDI AB.
+      </div>
+    </div>
+</section>
+
 <section class="panel" id="panel-keys">
   <h2 class="panel-head">Wall output keys &mdash; OBS, vMix, Web Fill
     <span class="badge" id="keys-badge">&mdash;</span>
@@ -1404,6 +1459,73 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
       $('slides-allow-lan').checked = settings.allow_lan;
     }
   }
+  // ---- NDI output -------------------------------------------------------
+  // The fields are a draft: they follow the relay only until someone edits
+  // one, and reach a running feed only through Update output.
+  var ndiDirty = false, ndiBusy = false;
+  var ndiInputs = ['ndi-key', 'ndi-fps', 'ndi-size', 'ndi-width', 'ndi-height', 'ndi-url'];
+  var ndiLast = null;
+  function ndiCustom() {
+    var custom = $('ndi-size').value === 'custom';
+    Array.prototype.forEach.call(document.querySelectorAll('.ndi-custom'),
+      function (el) { el.hidden = !custom; });
+  }
+  function renderNdi(n) {
+    if (!n) return;
+    ndiLast = n;
+    $('ndi-badge').textContent = !n.enabled ? 'Off' : !n.running ? 'Not running'
+      : n.receivers ? 'On air' : 'On';
+    $('ndi-badge').className = 'badge' + (n.running ? ' live' : '');
+    $('btn-ndi-toggle').textContent = n.enabled ? 'Turn NDI output off' : 'Turn NDI output on';
+    $('btn-ndi-toggle').disabled = $('btn-ndi-update').disabled = ndiBusy;
+    $('ndi-status').textContent = n.error ? n.error
+      : !n.enabled ? 'NDI output is off.'
+      : !n.running ? 'Starting…'
+      : 'Sending ' + n.width + ' × ' + n.height + ', ' + n.key + ' key, ' + n.fps + ' fps. '
+        + (n.receivers ? 'A receiver is connected.' : 'No receiver is connected yet.');
+    if ($('ndi-fps').options.length === 0) {
+      n.rates.forEach(function (r) { $('ndi-fps').add(new Option(r + ' fps', r)); });
+    }
+    if (!ndiDirty && ndiInputs.indexOf(document.activeElement.id) === -1) {
+      var size = n.width + 'x' + n.height;
+      $('ndi-key').value = n.key;
+      $('ndi-fps').value = n.fps;
+      $('ndi-size').value = $('ndi-size').querySelector('option[value="' + size + '"]') ? size : 'custom';
+      $('ndi-width').value = n.width;
+      $('ndi-height').value = n.height;
+      $('ndi-url').value = n.url;
+      ndiCustom();
+    }
+  }
+  function postNdi(body, done) {
+    ndiBusy = true; renderNdi(ndiLast);
+    fetch('/api/ndi', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body)}).then(jsonOrThrow).then(function (out) {
+        ndiBusy = false; renderNdi(out); done(out);
+      })['catch'](function (e) {
+        ndiBusy = false; renderNdi(ndiLast); toast('NDI output — ' + e.message);
+      });
+  }
+  function toggleNdi() {
+    postNdi({enabled: !(ndiLast && ndiLast.enabled)}, function (out) {
+      toast(out.error ? 'NDI output — ' + out.error
+        : out.enabled ? 'NDI output is on' : 'NDI output is off');
+    });
+  }
+  function updateNdi() {
+    var size = $('ndi-size').value === 'custom'
+      ? [$('ndi-width').value.trim(), $('ndi-height').value.trim()]
+      : $('ndi-size').value.split('x');
+    if (!/^\d+$/.test(size[0]) || !/^\d+$/.test(size[1])) {
+      toast('Enter the custom width and height as whole numbers.'); return;
+    }
+    postNdi({key: $('ndi-key').value, fps: $('ndi-fps').value, url: $('ndi-url').value.trim(),
+             width: Number(size[0]), height: Number(size[1])}, function (out) {
+      ndiDirty = false; renderNdi(out);
+      toast(out.running ? 'NDI output updated' : 'NDI settings saved');
+    });
+  }
+
   function saveSlides() {
     var portText = $('slides-port').value.trim();
     var screenText = $('slides-screen').value.trim();
@@ -1586,6 +1708,7 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
     renderKeywords(s.source || {});
     renderProPresenter(s.propresenter);
     renderSlides(s.slide_settings);
+    renderNdi(s.ndi);
     renderOverlayKeys(s.overlay_keys);
     $('meta').textContent = 'session ' + s.session_id + '  ·  up ' + Math.round(s.uptime / 60) + 'm';
   }
@@ -1885,6 +2008,10 @@ In ProPresenter: <b>Settings &rarr; Network &rarr; Enable Network</b>, and note 
     $('relay-port').oninput = function () { relayPortDirty = true; };
     $('relay-port').onkeydown = function (e) { if (e.key === 'Enter') savePort(); };
     $('btn-slides-save').onclick = saveSlides;
+    $('btn-ndi-toggle').onclick = toggleNdi;
+    $('btn-ndi-update').onclick = updateNdi;
+    $('ndi-size').onchange = ndiCustom;
+    ndiInputs.forEach(function (id) { $(id).oninput = function () { ndiDirty = true; }; });
     slideInputs.forEach(function (id) { $(id).oninput = function () { slidesDirty = true; }; });
     $('btn-pp-save').onclick = savePP;
     $('btn-pp-probe').onclick = function () { ppRequest({ probe: true }, 'ProPresenter — checked'); };
