@@ -606,8 +606,9 @@ and, when it changes, as
 {"type":"look","seq":46,"t":1756590106.0,"look":"size=7&color=ffd700"}
 ```
 
-A wall applies it at once. A setting in a wall's own address wins over the
-saved look for that wall. Phones ignore the message.
+A wall applies it at once. The saved look wins over look settings in a wall's
+own address; while it is empty (never saved) the address is used as before.
+Phones ignore the message.
 
 ## Wall output keys
 

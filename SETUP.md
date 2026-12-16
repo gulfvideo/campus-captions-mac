@@ -740,10 +740,10 @@ connection at all, so you can do this with nothing else started.
 
 ### Query parameters
 
-The tuner saves these for you. Each can also be put in one wall's own address,
-where it wins over the saved look for that screen only — which is how an
-address set up before the look was saved keeps looking the way it did. The
-bare URL with no parameters works.
+The tuner saves these for you, and the saved look is what every wall shows.
+An address that still carries them (one set up before the look was saved)
+keeps working: its own settings apply until the tuner is first used, and the
+saved look replaces them from then on. The bare URL with no parameters works.
 
 | Param | Default | Effect |
 |---|---|---|

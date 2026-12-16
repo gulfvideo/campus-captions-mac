@@ -289,9 +289,8 @@
   </div>
   <p class="note" id="url-help" hidden>Paste this once into the Prop's web fill, the OBS
     browser source or the projector's browser. The look is not in the address: it is saved
-    here and every wall follows it, the NDI output included. An older address that still
-    carries its own look settings keeps working, and keeps that look until it is replaced
-    with this one.</p>
+    here and every wall follows it, the NDI output included. An older, longer address
+    keeps working and follows the saved look too.</p>
 </div>
 
 <div class="layout">
@@ -400,8 +399,7 @@
 (function () {
   'use strict';
 
-  // Defaults must match wall.html. Anything equal to these is left out of the
-  // saved look.
+  // Defaults must match wall.html.
   var SPEC = [
     { key: 'size',     label: 'Text size',           def: 6.5,  min: 4,  max: 20, step: 0.1,
       hint: 'percent of output height — the main one. 4 is the floor for a room; 7+ for deep rooms' },
@@ -540,9 +538,9 @@
       lookStatus('Not saved: ' + (e.message || 'the relay did not answer') + '.', true);
     });
   }
-  function save() {
+  function save(always) {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
-    if (pushedLook === null || lookString() === pushedLook) return;
+    if (pushedLook === null || (!always && lookString() === pushedLook)) return;
     lookStatus('Saving\u2026');
     clearTimeout(pushTimer);
     pushTimer = setTimeout(pushLook, 250);   // a dragged slider is one save, not sixty
@@ -577,35 +575,20 @@
 
   // ---- url -------------------------------------------------------------
 
+  // Every setting, defaults included: the saved look replaces whatever look
+  // an old wall address carries, so it has to say all of it.
   function lookString() {
-    var parts = [];
-    SPEC.forEach(function (s) {
-      if (Number(state[s.key]) !== s.def) parts.push(s.key + '=' + state[s.key]);
-    });
-    if (state.color.toLowerCase() !== COLORS.color) {
-      parts.push('color=' + state.color.replace('#', ''));
-    }
-    if (state.bar.toLowerCase() !== COLORS.bar) {
-      parts.push('bar=' + state.bar.replace('#', ''));
-    }
-    if (state.align !== ALIGN_DEFAULT) {
-      parts.push('align=' + state.align);
-    }
-    if (state.font !== FONT_DEFAULT) {
-      parts.push('font=' + state.font);
-    }
-    if (state.reveal !== REVEAL_DEFAULT) {
-      parts.push('reveal=' + state.reveal);
-    }
-    if (state.welcome) parts.push('welcome=1');
-    if (state.nostatus) parts.push('nostatus=1');
+    var parts = SPEC.map(function (s) { return s.key + '=' + state[s.key]; });
+    parts.push('color=' + state.color.replace('#', ''), 'bar=' + state.bar.replace('#', ''),
+               'align=' + state.align, 'font=' + state.font, 'reveal=' + state.reveal,
+               'welcome=' + (state.welcome ? 1 : 0), 'nostatus=' + (state.nostatus ? 1 : 0));
     return parts.join('&');
   }
 
   // The preview carries the look in its address so it shows a change at
   // once, before the relay has saved it. The address handed out does not.
   function previewQuery(soak) {
-    var parts = lookString() ? [lookString()] : [];
+    var parts = [lookString()];
     if (state.lang) parts.push('lang=' + encodeURIComponent(state.lang));
     parts.push(soak ? 'soak=1' : 'text=' + encodeURIComponent(sampleBox.value || ' '));
     return parts.join('&');
@@ -880,7 +863,7 @@
                    + 'Every wall on screen changes with it.')) return;
       var keep = { lang: state.lang, key: state.key };
       state = defaults(); state.lang = keep.lang; state.key = keep.key;
-      syncControls(); save(); rebuild();
+      syncControls(); save(true); rebuild();     // true: save even if nothing moved
       toast('Back to defaults');
     });
 
@@ -901,7 +884,7 @@
       var base = defaults(), k;
       for (k in base) if (values[k] !== undefined) base[k] = values[k];
       base.lang = state.lang; base.key = state.key;     // a preset is a look, not an address
-      state = base; syncControls(); save(); rebuild();
+      state = base; syncControls(); save(true); rebuild();
       toast('Loaded "' + name + '"');
     });
     $('delete').addEventListener('click', function () {
@@ -948,19 +931,16 @@
       if (!s || typeof s.wall_look !== 'string') throw new Error('no look');
       if (s.wall_look) {
         adoptLook(s.wall_look);
-        pushedLook = lookString();
         syncControls(); rebuild();
         lookStatus('This is the saved look. Changes are saved as you make them.');
-      } else if (lookString()) {
-        // Nothing saved yet, but this browser has a look from when it
-        // lived in the address: carry it over once rather than lose it.
-        pushedLook = '';
-        pushLook();
-        toast('Saved the look last tuned in this browser');
       } else {
-        pushedLook = '';
-        lookStatus('The built-in look. Changes are saved as you make them.');
+        // Never saved: the sliders show what this browser last tuned, and
+        // walls are still using whatever their own address says. Opening
+        // the page changes nothing; the first change here saves all of it.
+        lookStatus('No look has been saved yet, so each wall is using its own address. '
+                   + 'The first change you make here is saved, and every wall follows it.');
       }
+      pushedLook = lookString();
     })['catch'](function () {
       lookStatus('The relay did not answer, so changes here are not being saved. Reload the page.', true);
     });

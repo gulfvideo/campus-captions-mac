@@ -1838,9 +1838,8 @@ def create_app(cfg: config_module.RelayConfig | None = None) -> FastAPI:
 
         {"look": "size=7&color=ffd700"} - the query string a wall address
         used to carry, or a whole old address to take the look from. Saved to
-        event.toml's [wall] section. A wall address that still carries look
-        settings of its own keeps them: they win over the saved look, so an
-        address pasted into a Prop years ago shows what it always showed.
+        event.toml's [wall] section. A saved look wins over look settings in
+        a wall's own address; until one is saved, the address is all there is.
         """
         require_operator(request)
         body = await read_json(request) or {}

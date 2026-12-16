@@ -56,7 +56,7 @@ disclaimer = ""           # e.g. "Captions are auto-generated and may not be 100
 # writes it here and restyles every wall on screen. The same settings a wall
 # address can carry, as one string, e.g. "size=7&color=ffd700".
 [wall]
-look = ""                   # "" = the built-in look
+look = ""                   # "" = never saved: each wall uses its own address
 
 # Wall output keys (OBS, vMix, ProPresenter Web Fill). Managed from the
 # Settings page (Outputs -> Wall output keys). While any key exists, a wall without a valid ?key= is

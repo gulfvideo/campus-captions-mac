@@ -533,9 +533,9 @@ and only a final may break one.
 
 ### Query parameters
 
-The tune page saves these as the wall's look and every wall follows it. Any of
-them can also go in one wall's own URL, where it wins for that wall. The bare
-URL with no parameters works.
+The tune page saves these as the wall's look and every wall follows it. Until a
+look has been saved they can be set in a wall's own URL; once one is saved it
+wins. The bare URL with no parameters works.
 
 | Param | Default | Effect |
 |---|---|---|

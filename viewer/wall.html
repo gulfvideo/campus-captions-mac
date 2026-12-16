@@ -166,8 +166,7 @@
       lines:    Math.round(num('lines', 2, 1, 2)),
       // How the caption arrives. 'word' streams the in-progress text as it
       // is spoken; 'line' waits for the sentence to be final, so the row
-      // never rewrites itself under a reader. Same names, same meaning, as
-      // the ProPresenter output's reveal setting.
+      // never rewrites itself under a reader.
       reveal:   P.get('reveal') === 'line' ? 'line' : 'word',
       idle:     num('idle', 15, 0, 3600),         // seconds, 0 = never fade
       nostatus: flag('nostatus'),                 // hide the reconnecting/paused line
@@ -412,14 +411,16 @@
   // The look is saved on the relay (the tune page) and arrives on the
   // socket: with the hello, and again whenever the operator changes it, so a
   // wall that is on screen restyles itself without anyone touching its
-  // address. Settings in this wall's own address still win - an address
-  // pasted into a Prop before the look was saved shows what it always did.
+  // address. The saved look wins over look settings in this wall's own
+  // address, or a Prop holding an old tuned address would never follow the
+  // tune page. Until a look has been saved (an empty string) the address is
+  // all there is, so nothing changes for anyone who never opens the tuner.
 
   function applyLook(look) {
     if (typeof look !== 'string' || look === savedLook) return;
     savedLook = look;
-    var merged = new URLSearchParams(look);
-    new URLSearchParams(location.search).forEach(function (v, k) { merged.set(k, v); });
+    var merged = new URLSearchParams(location.search);
+    new URLSearchParams(look).forEach(function (v, k) { merged.set(k, v); });
     P = merged;
     var lines = cfg.lines;
     cfg = readConfig();
