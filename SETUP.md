@@ -722,7 +722,9 @@ never needs pasting again when the look changes. The look is kept in `event.toml
 reaches the live wall at once, tune before the event rather than during it.
 
 **The manual way.** Use `?text=` to put sample text on the wall so you can size
-and position it against the physical LED:
+and position it against the physical LED. A `?text=` page shows only the
+settings in its own address, not the saved look, so once you have saved a look
+use the tuner's **Width ruler** instead:
 
 ```
 http://<relay-ip>:8000/wall?text=The quick brown fox jumps over the lazy dog
@@ -760,7 +762,7 @@ saved look replaces them from then on. The bare URL with no parameters works.
 | `fade` | `600` | fade duration, ms |
 | `maxchars` | `42` | characters per line |
 | `lines` | `2` | rows in the bar, `1` or `2`. Two is the ceiling: a third row buys context nobody in a room reads and costs height over the video |
-| `reveal` | `word` | how the caption arrives. `word` streams the in-progress text as it is spoken; `line` waits for the finished sentence, so the bottom row never rewrites itself under a reader. Same name and meaning as the ProPresenter setting |
+| `reveal` | `word` | how the caption arrives. `word` streams the in-progress text as it is spoken; `line` waits for the finished sentence, so the bottom row never rewrites itself under a reader. |
 | `watchdog` | `120` | seconds dead before the page reloads itself |
 | `debug` | off | diagnostics overlay, top left |
 | `text` | — | static sample text, opens no connection |

@@ -4,7 +4,7 @@ Endpoints (see docs/MESSAGES.md):
 
     GET  /wall /phone /status      the three pages
     GET  /settings                 word lists, engine, audience view, outputs, system
-    GET  /tune                     build a wall-view URL with sliders
+    GET  /tune                     set the wall's look with sliders (POST /api/wall-look)
     GET  /qr                       QR code for the phone URL
     GET  /fonts/<name>             bundled font files (self-hosted, no CDN)
     GET  /<name>                   any other viewer/<name>.html

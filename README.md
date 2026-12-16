@@ -665,7 +665,7 @@ already use. One writer per setting, so the three pages cannot drift.
 
 ### The guided tour
 
-`viewer/tour.js`. Twenty-three steps across the status page, the tuner and
+`viewer/tour.js`. Twenty-two steps across the status page, the tuner and
 Settings, each one dimming the page, ringing a real control and saying what it
 is for — pointing at the thing itself rather than at a picture of it, so it
 cannot go quietly out of date the way a screenshot does.
@@ -794,7 +794,7 @@ capture/backends/registry.py  name -> class; add a backend here
 viewer/wall.html              broadcast graphic for ProPresenter
 viewer/phone.html             audience view with scrollback, language picker
 viewer/status.html            the operator's page
-viewer/tune.html              slider-driven builder for the wall-view URL
+viewer/tune.html              sliders that set the wall's saved look
 viewer/qr.html                full-screen QR code to the phone view
 
 tools/mock_relay.py           stdlib-only relay, for viewer work with nothing installed

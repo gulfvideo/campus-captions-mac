@@ -512,6 +512,10 @@
   // what the page opens with before the relay has answered.
   var pushedLook = null;          // null until the relay's saved look is known
   var pushTimer = null;
+  var neverSaved = false;         // the relay has no look yet; see saveIfNever
+  // Taking the address away is the moment the look on screen has to become
+  // the saved one, or the wall it is pasted into shows the built-in look.
+  function saveIfNever() { if (neverSaved) save(true); }
   function lookStatus(text, bad) {
     var box = $('look-status');
     box.textContent = text;
@@ -528,7 +532,9 @@
       if (!r.ok) throw new Error(r.status === 401 || r.status === 403
         ? 'open this page from the status page to sign in' : 'the relay said ' + r.status);
       pushedLook = look;
+      neverSaved = false;
       lookStatus('Saved. Every wall on screen has this look.');
+      if (lookString() !== look) save();      // changed again while this was in flight
     })['catch'](function (e) {
       lookStatus('Not saved: ' + (e.message || 'the relay did not answer') + '.', true);
     });
@@ -805,6 +811,7 @@
     helpToggle('url-help-toggle', 'url-help', 'cc.tune.url-help');
 
     $('copy').addEventListener('click', function () {
+      saveIfNever();
       var text = urlBox.value;
       function copied() {
         copiedUrl = text;
@@ -828,6 +835,7 @@
     });
 
     $('open').addEventListener('click', function () {
+      saveIfNever();
       window.open(finalUrl(), '_blank');
     });
 
@@ -909,8 +917,10 @@
         // Never saved: the sliders show what this browser last tuned, and
         // walls are still using whatever their own address says. Opening
         // the page changes nothing; the first change here saves all of it.
+        neverSaved = true;
         lookStatus('No look has been saved yet, so each wall is using its own address. '
-                   + 'The first change you make here is saved, and every wall follows it.');
+                   + 'The first change you make here, or copying the address, saves this '
+                   + 'look, and every wall follows it.');
       }
       pushedLook = lookString();
     })['catch'](function () {

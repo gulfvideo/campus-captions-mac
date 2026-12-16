@@ -675,9 +675,12 @@ def clean_wall_look(look) -> str:
     """A wall address, or just its query string, reduced to its look."""
     if not isinstance(look, str):
         return ""
-    query = urllib.parse.urlsplit(look).query if "?" in look else look
-    pairs = [(k, v[:32]) for k, v in urllib.parse.parse_qsl(query) if k in WALL_LOOK_PARAMS]
-    return urllib.parse.urlencode(list(dict(pairs).items()))
+    try:
+        query = urllib.parse.urlsplit(look).query if "?" in look else look
+        pairs = [(k, v[:32]) for k, v in urllib.parse.parse_qsl(query) if k in WALL_LOOK_PARAMS]
+        return urllib.parse.urlencode(list(dict(pairs).items()))
+    except ValueError:      # a mangled address ("http://[x/..."), a lone surrogate
+        return ""
 
 
 def save_section(path: Path, header: str, values: dict) -> None:

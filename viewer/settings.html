@@ -1719,7 +1719,7 @@
       fail('ndi', 'enter the custom width and height as whole numbers.'); return;
     }
     postJSON('/api/ndi', {
-      key: $('ndi-key').value, fps: $('ndi-fps').value, url: '',
+      key: $('ndi-key').value, fps: $('ndi-fps').value,
       width: Number(size[0]), height: Number(size[1])
     }).then(function (out) {
       settle('ndi', out.running ? 'The running feed was updated.' : 'Saved for when NDI output is turned on.');

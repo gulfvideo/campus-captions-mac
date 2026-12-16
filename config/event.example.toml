@@ -128,6 +128,7 @@ key = "alpha"               # "alpha" or "green"
 width = 1920
 height = 1080
 fps = "29.97"               # "29.97", "30", "59.94" or "60"
+url = ""                    # optional wall settings for this feed only, e.g. "lang=es"
 
 # Optional read-only static cue thumbnails for phones. Normally set on the
 # Settings page (Audience -> ProPresenter slides on phones), which applies it

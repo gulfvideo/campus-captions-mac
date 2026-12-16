@@ -312,6 +312,8 @@ class RememberedTests(unittest.TestCase):
             self.assertEqual(wall.receive_json()["type"], "hello")
         self.assertEqual(config_module.load(self.path).wall_look, "size=9&color=ffd700")
         self.assertEqual(self.client.post("/api/wall-look", json={"look": 5}).status_code, 400)
+        for mangled in ("http://[x/wall?size=7", "size=\ud800"):
+            self.assertEqual(config_module.clean_wall_look(mangled), "", mangled)
         self.assertEqual(app.state.hub.wall_look, "size=9&color=ffd700")
 
     def test_removed_sections_in_an_old_file_are_ignored_not_an_error(self):
